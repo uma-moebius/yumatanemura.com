@@ -1,0 +1,49 @@
+const fs = require("fs");
+const path = require("path");
+const vm = require("vm");
+const { createGL, createPage } = require("./webgl-stub");
+
+const { gl, stats } = createGL();
+const page = createPage(gl, {
+  width: 1200,
+  height: 800,
+  pixelRatio: 2,
+  scrollHeight: 2400,
+  frames: 3,
+});
+
+vm.runInContext(
+  fs.readFileSync(path.join(__dirname, "app-bundle.js"), "utf8"),
+  vm.createContext(page.context),
+);
+
+const session = page.context.start();
+
+let failures = 0;
+
+function check(name, condition) {
+  if (condition) {
+    console.log("ok   " + name);
+  } else {
+    console.error("FAIL " + name);
+    failures += 1;
+  }
+}
+
+check("start returns a session", session && session.renderer);
+check("the canvas takes the device resolution", page.canvas.width === 2400);
+check("frames are requested", page.frameCount() > 0);
+check("scene and passes draw", stats.draws >= page.frameCount());
+check("uniforms are applied", stats.uniforms > 0);
+check("nothing reported an error", page.errors.length === 0);
+
+if (page.errors.length > 0) {
+  console.error(page.errors.join("\n"));
+}
+
+if (failures > 0) {
+  console.error(`\n${failures} check(s) failed`);
+  process.exitCode = 1;
+} else {
+  console.log("\nall checks passed");
+}

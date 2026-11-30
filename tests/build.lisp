@@ -1,0 +1,13 @@
+(require :asdf)
+(require :parenscript)
+
+(load (merge-pathnames "../build.lisp" *load-truename*))
+
+(defun write-bundle (name sources)
+  (with-open-file (out (merge-pathnames name *load-truename*)
+                       :direction :output
+                       :if-exists :supersede)
+    (write-string (bundle-source sources) out)))
+
+(write-bundle "bundle.js" *model-sources*)
+(write-bundle "app-bundle.js" *sources*)

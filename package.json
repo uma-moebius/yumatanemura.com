@@ -1,0 +1,7 @@
+{
+  "name": "yumatanemura-com",
+  "private": true,
+  "scripts": {
+    "build": "node --check public/scene.js"
+  }
+}

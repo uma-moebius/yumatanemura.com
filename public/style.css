@@ -1,0 +1,113 @@
+:root {
+  --ink: #121216;
+  --edge: clamp(20px, 4.5vw, 56px);
+  --sans: "Helvetica Neue", Inter, system-ui, sans-serif;
+  --serif: "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", serif;
+}
+
+html {
+  scrollbar-width: none;
+  background: #fff;
+}
+
+html::-webkit-scrollbar {
+  display: none;
+}
+
+body {
+  margin: 0;
+  background: #fff;
+  color: var(--ink);
+  -webkit-font-smoothing: antialiased;
+}
+
+body.home {
+  height: 300vh;
+}
+
+canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100dvh;
+  display: block;
+  z-index: 0;
+}
+
+.corner {
+  position: fixed;
+  z-index: 1;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55em;
+}
+
+.corner--tl { top: var(--edge); left: var(--edge); }
+.corner--tr { top: var(--edge); right: var(--edge); align-items: flex-end; text-align: right; }
+.corner--bl { bottom: var(--edge); left: var(--edge); }
+.corner--br { bottom: var(--edge); right: var(--edge); align-items: flex-end; }
+
+.label {
+  font-family: var(--sans);
+  font-size: 10px;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  opacity: 0.55;
+}
+
+.name {
+  font-family: var(--serif);
+  font-size: clamp(13px, 0.95vw, 15px);
+  letter-spacing: 0.14em;
+  line-height: 1.2;
+}
+
+.caption {
+  font-family: var(--sans);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  line-height: 1.6;
+  opacity: 0.6;
+}
+
+.index {
+  pointer-events: auto;
+}
+
+.index__item {
+  font-family: var(--sans);
+  font-size: 10px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  text-decoration: none;
+  color: inherit;
+}
+
+.index__item--current { opacity: 0.75; }
+.index__item--next { opacity: 0.3; }
+
+.links {
+  pointer-events: auto;
+}
+
+.link {
+  font-family: var(--sans);
+  font-size: 10px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  text-decoration: none;
+  color: inherit;
+  opacity: 0.4;
+  transition: opacity 120ms linear;
+}
+
+.link:hover,
+.link:focus-visible {
+  opacity: 0.8;
+}
+
+.link:focus-visible {
+  outline: 1px solid currentColor;
+  outline-offset: 5px;
+}
