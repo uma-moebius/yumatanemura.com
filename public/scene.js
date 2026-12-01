@@ -119,8 +119,9 @@ function makeSettings() {
                                  dropout : 0.03,
                                  frost : { aperture : 1.05,
                                            softness : 0.06,
-                                           softnessGrow : 2.0,
+                                           feather : 0.7,
                                            blur : 6.0,
+                                           blurGrow : 0.0,
                                            sheetDensity : 0.8
                                          },
                                  paper : [1, 1, 1],
@@ -163,7 +164,7 @@ var POSTVERTEXSOURCE = 'attribute vec2 aPosition;\nvarying vec2 vUv;\nvoid main(
 var TONEFRAGMENTSOURCE = 'precision highp float;\nvarying vec2 vUv;\nuniform sampler2D uScene;\nuniform vec2 uResolution;\nuniform vec2 uDirection;\nuniform float uPitch;\nuniform float uBlurRadius;\nuniform float uBlack;\nuniform float uWhite;\nuniform float uLevels;\n\nfloat luminance(vec3 color) {\n  return dot(color, vec3(0.2126, 0.7152, 0.0722));\n}\n\nvec4 sampleTone(vec2 uv) {\n  vec4 color = texture2D(uScene, uv);\n  if (uLevels < 0.5) {\n    return color;\n  }\n  float span = max(uWhite - uBlack, 0.0001);\n  float tone = clamp((luminance(color.rgb) - uBlack) / span, 0.0, 1.0);\n  float ink = tone * color.a;\n  return vec4(ink, ink, ink, color.a);\n}\n\nvoid main() {\n  float sigma = max(uBlurRadius * uPitch, 0.0);\n  vec2 offsetStep = uDirection * (sigma / 4.0) / uResolution;\n  vec4 sum = sampleTone(vUv) * 0.227027;\n  sum += (sampleTone(vUv + offsetStep) + sampleTone(vUv - offsetStep)) * 0.1945946;\n  sum += (sampleTone(vUv + offsetStep * 2.0) + sampleTone(vUv - offsetStep * 2.0)) * 0.1216216;\n  sum += (sampleTone(vUv + offsetStep * 3.0) + sampleTone(vUv - offsetStep * 3.0)) * 0.054054;\n  sum += (sampleTone(vUv + offsetStep * 4.0) + sampleTone(vUv - offsetStep * 4.0)) * 0.016216;\n  gl_FragColor = sum;\n}';
 var CELLFRAGMENTSOURCE = 'precision highp float;\nvarying vec2 vUv;\nuniform sampler2D uScene;\nuniform vec2 uResolution;\nuniform vec2 uInputResolution;\nuniform float uPitch;\nuniform float uGridAngle;\n\nvoid main() {\n  float angle = radians(uGridAngle);\n  float c = cos(angle);\n  float s = sin(angle);\n  vec2 halfGrid = uResolution * 0.5;\n  vec2 index = floor(vUv * uResolution);\n  vec2 q = index - halfGrid + 0.5;\n  vec2 point = uInputResolution * 0.5 + uPitch * vec2(c * q.x - s * q.y,\n                                                      s * q.x + c * q.y);\n  vec4 color = texture2D(uScene, point / uInputResolution);\n  float coverage = color.a;\n  float tone = coverage > 0.0001 ? color.r / coverage : 0.0;\n  gl_FragColor = vec4(tone, 0.0, 0.0, coverage);\n}';
 var HALFTONEFRAGMENTSOURCE = 'precision highp float;\nvarying vec2 vUv;\nuniform sampler2D uScene;\nuniform vec2 uResolution;\nuniform vec2 uInputResolution;\nuniform float uPitch;\nuniform float uGridAngle;\nuniform vec3 uPaper;\nuniform vec3 uInk;\n\nfloat radiusCurve(float darkness) {\n  float d = clamp(darkness, 0.0, 1.0);\n  float coefficient = d < 0.70\n    ? 0.5\n    : mix(0.5, 0.7071, smoothstep(0.70, 1.0, d));\n  return coefficient * sqrt(d);\n}\n\nvoid main() {\n  vec2 screen = uResolution;\n  vec2 grid = uInputResolution;\n  vec2 halfGrid = grid * 0.5;\n  float angle = radians(uGridAngle);\n  float c = cos(angle);\n  float s = sin(angle);\n\n  vec2 pixel = floor(vUv * screen) + 0.5;\n  vec2 offset = pixel - screen * 0.5;\n  vec2 q = vec2(c * offset.x + s * offset.y,\n                -s * offset.x + c * offset.y) / uPitch;\n  vec2 cell = floor(q);\n  vec2 index = cell + halfGrid;\n  vec3 color = uPaper;\n\n  if (index.x >= 0.0 && index.y >= 0.0 && index.x < grid.x && index.y < grid.y) {\n    vec4 cellColor = texture2D(uScene, (index + 0.5) / grid);\n    float coverage = step(0.5, cellColor.a);\n    float darkness = clamp(1.0 - cellColor.r, 0.0, 1.0);\n    float radius = floor(radiusCurve(darkness) * uPitch + 0.5);\n    vec2 centerQ = cell + 0.5;\n    vec2 center = screen * 0.5 + uPitch * vec2(c * centerQ.x - s * centerQ.y,\n                                               s * centerQ.x + c * centerQ.y);\n    vec2 centerPixel = floor(center) + 0.5;\n    float dotMask = step(length(pixel - centerPixel), radius);\n    color = mix(uPaper, uInk, dotMask * coverage);\n  }\n\n  gl_FragColor = vec4(color, 1.0);\n}';
-var FROSTFRAGMENTSOURCE = 'precision highp float;\nvarying vec2 vUv;\nuniform sampler2D uScene;\nuniform vec2 uResolution;\nuniform vec3 uPaper;\nuniform vec3 uInk;\nuniform float uSubject;\nuniform float uAperture;\nuniform float uSoftness;\nuniform float uSoftnessGrow;\nuniform float uBlur;\nuniform float uSheetDensity;\nuniform float uProgress;\n\nfloat hash(vec2 p) {\n  return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);\n}\n\nfloat ignition(vec2 p) {\n  return fract(52.9829189 * fract(0.06711056 * p.x + 0.00583715 * p.y));\n}\n\nvoid main() {\n  vec2 pixel = floor(vUv * uResolution);\n  float radial = length(pixel - uResolution * 0.5);\n  float radius = uSubject * uAperture;\n  float softness = uSoftness * (1.0 + uSoftnessGrow * uProgress);\n  float outside = smoothstep(radius, radius * (1.0 + softness), radial);\n\n  vec4 sharp = texture2D(uScene, vUv);\n  float average = texture2D(uScene, vUv, uBlur * outside).r;\n  float density = (uPaper.r - average) / max(uPaper.r - uInk.r, 0.0001);\n  density = clamp(density * mix(1.0, uSheetDensity, outside), 0.0, 1.0);\n\n  bool softInk = density > ignition(pixel);\n  bool sharpInk = sharp.r < 0.5;\n  bool ink = outside > hash(pixel + 5.3) ? softInk : sharpInk;\n  gl_FragColor = vec4(ink ? uInk : uPaper, 1.0);\n}';
+var FROSTFRAGMENTSOURCE = 'precision highp float;\nvarying vec2 vUv;\nuniform sampler2D uScene;\nuniform vec2 uResolution;\nuniform vec3 uPaper;\nuniform vec3 uInk;\nuniform float uSubject;\nuniform float uAperture;\nuniform float uSoftness;\nuniform float uFeather;\nuniform float uBlurGrow;\nuniform float uBlur;\nuniform float uSheetDensity;\nuniform float uProgress;\n\nfloat hash(vec2 p) {\n  return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);\n}\n\nfloat ignition(vec2 p) {\n  return fract(52.9829189 * fract(0.06711056 * p.x + 0.00583715 * p.y));\n}\n\n\n\nvoid main() {\n  vec2 pixel = floor(vUv * uResolution);\n  float radial = length(pixel - uResolution * 0.5);\n  float closing = smoothstep(0.55, 1.0, uProgress);\n  float base = uSubject * uAperture;\n  float radius = base * (1.0 - closing * 1.8);\n  float feather = mix(max(radius * uSoftness, 8.0), base * uFeather, closing);\n  float outside = smoothstep(radius - feather, radius + feather, radial);\n\n  vec4 sharp = texture2D(uScene, vUv);\n  float average = texture2D(uScene, vUv, uBlur * (1.0 + closing * uBlurGrow) * outside).r;\n  float density = (uPaper.r - average) / max(uPaper.r - uInk.r, 0.0001);\n  density = clamp(density * mix(1.0, uSheetDensity, outside), 0.0, 1.0);\n\n  bool softInk = density > ignition(pixel);\n  bool sharpInk = sharp.r < 0.5;\n  bool ink = outside > hash(pixel + 5.3) ? softInk : sharpInk;\n  gl_FragColor = vec4(ink ? uInk : uPaper, 1.0);\n}';
 var GRAINFRAGMENTSOURCE = 'precision highp float;\nvarying vec2 vUv;\nuniform sampler2D uScene;\nuniform vec2 uResolution;\nuniform float uRagged;\nuniform float uDust;\nuniform float uDropout;\nuniform vec3 uPaper;\nuniform vec3 uInk;\n\nfloat hash(vec2 p) {\n  return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);\n}\n\nvoid main() {\n  vec2 pixel = floor(vUv * uResolution);\n  vec2 jitter = (vec2(hash(pixel), hash(pixel + vec2(71.3, 13.7))) - 0.5) * uRagged;\n  vec4 sampled = texture2D(uScene, (pixel + 0.5 + jitter) / uResolution);\n  float noise = hash(pixel + 19.1);\n  bool ink = sampled.r < 0.5;\n  if (!ink && noise < uDust) {\n    ink = true;\n  }\n  if (ink && noise < uDropout) {\n    ink = false;\n  }\n  gl_FragColor = vec4(ink ? uInk : uPaper, 1.0);\n}';
 
 var FACES = [{ normal : [1, 0, 0],
@@ -326,7 +327,8 @@ function halftonePasses(settings) {
                           mipmaps : null,
                           uniforms : { 'uAperture' : post16.frost.aperture,
                                        'uSoftness' : post16.frost.softness,
-                                       'uSoftnessGrow' : post16.frost.softnessGrow,
+                                       'uFeather' : post16.frost.feather,
+                                       'uBlurGrow' : post16.frost.blurGrow,
                                        'uBlur' : post16.frost.blur,
                                        'uSheetDensity' : post16.frost.sheetDensity,
                                        'uPaper' : post16.paper,
@@ -783,10 +785,12 @@ function runPipeline(gl, pipeline, quad, source, canvas, frame) {
     return null;
 };
 
-function scrollProgress() {
-    var limit = document.documentElement.scrollHeight - window.innerHeight;
+function scrollProgress(elementId) {
+    var element = document.getElementById(elementId);
+    var total = element ? element.offsetHeight : document.documentElement.scrollHeight;
+    var length = total - window.innerHeight;
     __PS_MV_REG = [];
-    return limit > 0 ? clamp(window.scrollY / limit, 0, 1) : 0;
+    return length > 0 ? clamp(window.scrollY / length, 0, 1) : 0;
 };
 function canvasSize(canvas) {
     var ratio = Math.min(window.devicePixelRatio || 1, 2);
@@ -926,6 +930,9 @@ function start() {
         case 'canvas-id':
             canvasId = arguments[n38 + 1];
             break;
+        case 'progress-element':
+            progressElement = arguments[n38 + 1];
+            break;
         case 'settings':
             settings = arguments[n38 + 1];
             break;
@@ -934,11 +941,9 @@ function start() {
         };
     };
     var canvasId = 'undefined' === typeof canvasId ? 'scene' : canvasId;
+    var progressElement = 'undefined' === typeof progressElement ? 'scene-spacer' : progressElement;
     var settings = 'undefined' === typeof settings ? makeSettings() : settings;
-    var readProgress = 'undefined' === typeof readProgress ? function () {
-        __PS_MV_REG = [];
-        return scrollProgress();
-    } : readProgress;
+    var readProgress;
     var canvas = document.getElementById(canvasId);
     var attributes = { alpha : null, antialias : true };
     var webgl2 = canvas.getContext('webgl2', attributes);
@@ -948,7 +953,11 @@ function start() {
         return document.body.textContent = 'WebGL is not available.';
     } else {
         var samples = webgl2 ? Math.max(1, Math.min(4, gl.getParameter(gl['MAX_SAMPLES']))) : 1;
-        var session = makeSession(canvas, gl, samples, settings, readProgress);
+        var progress = readProgress || function () {
+            __PS_MV_REG = [];
+            return scrollProgress(progressElement);
+        };
+        var session = makeSession(canvas, gl, samples, settings, progress);
         try {
             session.renderer = createRenderer(gl, canvas, session.world, settings, samples);
             gl.clearColor(0, 0, 0, 0);

@@ -31,7 +31,8 @@
                 mipmaps nil
                 uniforms (ps:create "uAperture" (ps:@ (ps:@ post frost) aperture)
                                     "uSoftness" (ps:@ (ps:@ post frost) softness)
-                                    "uSoftnessGrow" (ps:@ (ps:@ post frost) softness-grow)
+                                    "uFeather" (ps:@ (ps:@ post frost) feather)
+                                    "uBlurGrow" (ps:@ (ps:@ post frost) blur-grow)
                                     "uBlur" (ps:@ (ps:@ post frost) blur)
                                     "uSheetDensity" (ps:@ (ps:@ post frost) sheet-density)
                                     "uPaper" (ps:@ post paper)

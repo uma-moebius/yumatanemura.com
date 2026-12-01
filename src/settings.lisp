@@ -34,8 +34,9 @@
          dropout 0.03
          frost (ps:create aperture 1.05
                          softness 0.06
-                         softness-grow 2.0
+                         feather 0.7
                          blur 6.0
+                         blur-grow 0.0
                          sheet-density 0.8)
          paper (array 1 1 1)
          ink (array 0.07 0.07 0.09))))

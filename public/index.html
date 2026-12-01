@@ -8,22 +8,41 @@
 </head>
 <body class="home">
 <canvas id="scene"></canvas>
-<div class="corner corner--tl">
-  <span class="label" lang="en">Yuma Tanemura</span>
-  <span class="name">種村 優真</span>
-</div>
-<nav class="corner corner--tr index">
-  <span class="index__item index__item--current">01. Home</span>
-  <span class="index__item index__item--next">02. About</span>
-  <span class="index__item index__item--next">03. Works</span>
-</nav>
-<div class="corner corner--br links">
-  <a class="link" href="mailto:hello@yumatanemura.com">Mail</a>
-  <a class="link" href="https://github.com/uma-moebius">GitHub</a>
-</div>
-<div class="corner corner--bl">
-  <span class="caption">Common Lisp<br>Parenscript / WebGL<br>2026年。寸法可変。</span>
-</div>
+<header>
+  <div class="corner corner--tl">
+    <span class="label" lang="en">Yuma Tanemura</span>
+    <h1 class="name">種村 優真</h1>
+  </div>
+  <nav class="corner corner--tr index" aria-label="Index">
+    <a class="index__item index__item--current" href="/" data-page="home">01. Home</a>
+    <a class="index__item index__item--next" href="#about" data-page="about">02. About</a>
+    <span class="index__item index__item--next" data-page="works">03. Works</span>
+  </nav>
+</header>
+<div class="scene" id="scene-spacer" aria-hidden="true"></div>
+<main id="about" class="about">
+  <div class="card">
+    <div class="card__body">
+      <div class="about__text">
+        <p class="about__ja">種村優真。2003年生まれ。<br>イラストレーター、デザイナー。<br>このサイトは、印刷物と画面のあいだを主題に作っています。</p>
+        <p class="about__en" lang="en">Yuma Tanemura. Born 2003.<br>Illustrator and designer.<br>This site is made with the space between print and screen as its subject.</p>
+      </div>
+      <figure class="about__photo">
+        <img src="https://media.yumatanemura.com/portrait.webp" width="720" height="720" alt="種村優真" draggable="false">
+        <figcaption class="caption">2025年9月27日</figcaption>
+      </figure>
+    </div>
+  </div>
+</main>
+<footer>
+  <div class="corner corner--bl">
+    <p class="caption">Common Lisp<br>Parenscript / WebGL<br>2026年。寸法可変。</p>
+  </div>
+  <div class="corner corner--br links">
+    <a class="link" href="mailto:hello@yumatanemura.com">Mail</a>
+    <a class="link" href="https://github.com/uma-moebius">GitHub</a>
+  </div>
+</footer>
 <script src="/scene.js"></script>
 <script src="/boot.js"></script>
 </body>

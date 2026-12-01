@@ -1,8 +1,11 @@
-(defun scroll-progress ()
-  (let ((limit (- (ps:chain document document-element scroll-height)
-                  (ps:@ window inner-height))))
-    (if (> limit 0)
-        (clamp (/ (ps:@ window scroll-y) limit) 0 1)
+(defun scroll-progress (element-id)
+  (let* ((element (ps:chain document (get-element-by-id element-id)))
+         (total (if element
+                    (ps:@ element offset-height)
+                    (ps:chain document document-element scroll-height)))
+         (length (- total (ps:@ window inner-height))))
+    (if (> length 0)
+        (clamp (/ (ps:@ window scroll-y) length) 0 1)
         0)))
 
 (defun canvas-size (canvas)
@@ -135,8 +138,9 @@
     (start-loop session)))
 
 (defun start (&key (canvas-id "scene")
+                   (progress-element "scene-spacer")
                    (settings (make-settings))
-                   (read-progress (lambda () (scroll-progress))))
+                   (read-progress nil))
   (let* ((canvas (ps:chain document (get-element-by-id canvas-id)))
          (attributes (ps:create alpha nil antialias t))
          (webgl2 (ps:chain canvas (get-context "webgl2" attributes)))
@@ -147,7 +151,9 @@
                             (max 1 (min 4 (ps:chain gl (get-parameter
                                                         (ps:getprop gl "MAX_SAMPLES")))))
                             1))
-               (session (make-session canvas gl samples settings read-progress)))
+               (progress (or read-progress
+                             (lambda () (scroll-progress progress-element))))
+               (session (make-session canvas gl samples settings progress)))
           (ps:try
             (progn
               (setf (ps:@ session renderer)

@@ -156,7 +156,8 @@ uniform vec3 uInk;
 uniform float uSubject;
 uniform float uAperture;
 uniform float uSoftness;
-uniform float uSoftnessGrow;
+uniform float uFeather;
+uniform float uBlurGrow;
 uniform float uBlur;
 uniform float uSheetDensity;
 uniform float uProgress;
@@ -169,15 +170,19 @@ float ignition(vec2 p) {
   return fract(52.9829189 * fract(0.06711056 * p.x + 0.00583715 * p.y));
 }
 
+
+
 void main() {
   vec2 pixel = floor(vUv * uResolution);
   float radial = length(pixel - uResolution * 0.5);
-  float radius = uSubject * uAperture;
-  float softness = uSoftness * (1.0 + uSoftnessGrow * uProgress);
-  float outside = smoothstep(radius, radius * (1.0 + softness), radial);
+  float closing = smoothstep(0.55, 1.0, uProgress);
+  float base = uSubject * uAperture;
+  float radius = base * (1.0 - closing * 1.8);
+  float feather = mix(max(radius * uSoftness, 8.0), base * uFeather, closing);
+  float outside = smoothstep(radius - feather, radius + feather, radial);
 
   vec4 sharp = texture2D(uScene, vUv);
-  float average = texture2D(uScene, vUv, uBlur * outside).r;
+  float average = texture2D(uScene, vUv, uBlur * (1.0 + closing * uBlurGrow) * outside).r;
   float density = (uPaper.r - average) / max(uPaper.r - uInk.r, 0.0001);
   density = clamp(density * mix(1.0, uSheetDensity, outside), 0.0, 1.0);
 
