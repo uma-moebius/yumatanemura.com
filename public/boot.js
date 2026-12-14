@@ -1,4 +1,6 @@
-start({ "progress-element": "scene-spacer" });
+if (typeof start === "function") {
+  start("progress-element", "scene-spacer");
+}
 
 const items = document.querySelectorAll("[data-page]");
 const about = document.getElementById("about");
@@ -11,7 +13,9 @@ function mark(page) {
   }
 }
 
-new IntersectionObserver(
-  ([entry]) => mark(entry.intersectionRatio >= 0.5 ? "about" : "home"),
-  { threshold: [0, 0.5] },
-).observe(about);
+if (about && typeof IntersectionObserver === "function") {
+  new IntersectionObserver(
+    ([entry]) => mark(entry.isIntersecting ? "about" : "home"),
+    { rootMargin: "-50% 0px -50% 0px" },
+  ).observe(about);
+}
