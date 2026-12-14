@@ -10,7 +10,9 @@ test: build
 	$(SBCL) --script tests/build.lisp
 	@if command -v node >/dev/null 2>&1; then \
 		node tests/properties.js && \
-		node tests/smoke.js; \
+		node tests/smoke.js && \
+		node tests/fallback.js && \
+		node tests/boot.js; \
 	else \
 		echo "node not found: JS tests skipped"; \
 	fi

@@ -9,6 +9,10 @@
 
 `make` を使う。Nix と just は不要。
 
+## 表示要件
+
+シーンには WebGL2 が必要。非対応の場合はシーンの代わりにフォールバックメッセージを表示し、本文はそのまま読める。
+
 ## セットアップ
 
 SBCL と Quicklisp を入れる。Quicklisp は `~/quicklisp/setup.lisp` にある前提。
@@ -36,7 +40,7 @@ make build
 make test
 ```
 
-Node が無い場合、JS テストはスキップされる。CI を追加したら、そこで実行する。
+Node がある場合、モデル、起動、WebGL2 非対応時のフォールバック、`boot.js` のテストを実行する。Node が無い場合はスキップされる。CI では GitHub ランナーの Node で実行する。
 
 ## CI
 
@@ -45,4 +49,4 @@ GitHub Actions で `make test` と `npm run build` を実行する。Node はラ
 ## デプロイ
 
 `public/` を Cloudflare Workers が配信する。
-`package.json` の `build` は `public/scene.js` の構文チェックのみで、CL のビルドは行わない。
+`package.json` の `build` は `public/scene.js` と `public/boot.js` の構文チェックのみで、CL のビルドは行わない。
