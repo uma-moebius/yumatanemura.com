@@ -923,6 +923,10 @@ function resumeSession(session) {
         return startLoop(session);
     };
 };
+function showFallback() {
+    var fallback = document.getElementById('scene-fallback');
+    return fallback ? (fallback.hidden = false) : null;
+};
 function start() {
     var _js39 = arguments.length;
     for (var n38 = 0; n38 < _js39; n38 += 2) {
@@ -945,14 +949,14 @@ function start() {
     var settings = 'undefined' === typeof settings ? makeSettings() : settings;
     var readProgress;
     var canvas = document.getElementById(canvasId);
-    var attributes = { alpha : null, antialias : true };
-    var webgl2 = canvas.getContext('webgl2', attributes);
-    var gl = webgl2 || canvas.getContext('webgl', attributes);
+    var attributes = { alpha : false, antialias : true };
+    var gl = canvas && canvas.getContext('webgl2', attributes);
     if (gl == null) {
+        showFallback();
         __PS_MV_REG = [];
-        return document.body.textContent = 'WebGL is not available.';
+        return null;
     } else {
-        var samples = webgl2 ? Math.max(1, Math.min(4, gl.getParameter(gl['MAX_SAMPLES']))) : 1;
+        var samples = Math.max(1, Math.min(4, gl.getParameter(gl['MAX_SAMPLES'])));
         var progress = readProgress || function () {
             __PS_MV_REG = [];
             return scrollProgress(progressElement);
@@ -971,11 +975,14 @@ function start() {
                 return resumeSession(session);
             });
             startLoop(session);
+            __PS_MV_REG = [];
+            return session;
         } catch (condition) {
             console.error(condition);
+            showFallback();
+            __PS_MV_REG = [];
+            return null;
         };
-        __PS_MV_REG = [];
-        return session;
     };
 };
 

@@ -137,20 +137,24 @@
     (setf (ps:@ session running) t)
     (start-loop session)))
 
+(defun show-fallback ()
+  (let ((fallback (ps:chain document (get-element-by-id "scene-fallback"))))
+    (when fallback
+      (setf (ps:@ fallback hidden) ps:false))))
+
 (defun start (&key (canvas-id "scene")
                    (progress-element "scene-spacer")
                    (settings (make-settings))
                    (read-progress nil))
   (let* ((canvas (ps:chain document (get-element-by-id canvas-id)))
-         (attributes (ps:create alpha nil antialias t))
-         (webgl2 (ps:chain canvas (get-context "webgl2" attributes)))
-         (gl (or webgl2 (ps:chain canvas (get-context "webgl" attributes)))))
+         (attributes (ps:create alpha ps:false antialias t))
+         (gl (and canvas (ps:chain canvas (get-context "webgl2" attributes)))))
     (if (null gl)
-        (setf (ps:@ document body text-content) "WebGL is not available.")
-        (let* ((samples (if webgl2
-                            (max 1 (min 4 (ps:chain gl (get-parameter
-                                                        (ps:getprop gl "MAX_SAMPLES")))))
-                            1))
+        (progn
+          (show-fallback)
+          nil)
+        (let* ((samples (max 1 (min 4 (ps:chain gl (get-parameter
+                                                    (ps:getprop gl "MAX_SAMPLES"))))))
                (progress (or read-progress
                              (lambda () (scroll-progress progress-element))))
                (session (make-session canvas gl samples settings progress)))
@@ -170,7 +174,9 @@
                          "webglcontextrestored"
                          (lambda (event)
                            (resume-session session))))
-              (start-loop session))
+              (start-loop session)
+              session)
             (:catch (condition)
-              (ps:chain console (error condition))))
-          session))))
+              (ps:chain console (error condition))
+              (show-fallback)
+              nil))))))

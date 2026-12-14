@@ -42,6 +42,36 @@ canvas {
   z-index: 0;
 }
 
+.scene-fallback {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  display: grid;
+  place-items: center;
+  padding: var(--edge);
+  background: #fff;
+  color: var(--ink);
+  text-align: center;
+  font-family: var(--sans);
+  font-size: 11px;
+  line-height: 1.8;
+  letter-spacing: 0.08em;
+}
+
+.scene-fallback[hidden] {
+  display: none;
+}
+
+.scene-fallback p {
+  margin: 0;
+  max-width: 32em;
+}
+
+.scene-fallback p + p {
+  margin-top: 0.6em;
+  opacity: 0.6;
+}
+
 .corner {
   position: fixed;
   z-index: 2;
