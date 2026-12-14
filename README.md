@@ -38,6 +38,10 @@ make test
 
 Node が無い場合、JS テストはスキップされる。CI を追加したら、そこで実行する。
 
+## CI
+
+GitHub Actions で `make test` と `npm run build` を実行する。Node はランナーに標準で入っているため、ローカルに Node がなくても JS テストを検証できる。
+
 ## デプロイ
 
 `public/` を Cloudflare Workers が配信する。
