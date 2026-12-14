@@ -1,6 +1,5 @@
 (require :sb-bsd-sockets)
 (require :asdf)
-(require :parenscript)
 
 (defpackage :yumatanemura-com
   (:use :cl)

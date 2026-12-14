@@ -1,5 +1,4 @@
 (require :asdf)
-(require :parenscript)
 
 (load (merge-pathnames "build.lisp" *load-truename*))
 
@@ -9,5 +8,4 @@
                      :direction :output
                      :if-exists :supersede
                      :if-does-not-exist :create)
-  (write-string (bundle-source *sources*) out)
-  (terpri out))
+  (write-string (bundle-source *sources*) out))

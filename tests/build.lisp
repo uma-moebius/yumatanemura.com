@@ -1,5 +1,4 @@
 (require :asdf)
-(require :parenscript)
 
 (load (merge-pathnames "../build.lisp" *load-truename*))
 

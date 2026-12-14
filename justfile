@@ -1,4 +1,4 @@
-sbcl := 'nix shell --impure --expr "let pkgs = import (builtins.getFlake \"nixpkgs\") {}; in pkgs.sbcl.withPackages (ps: [ ps.parenscript ])" --command sbcl'
+sbcl := 'sbcl --load ~/quicklisp/setup.lisp --eval "(ql:quickload :parenscript :silent t)"'
 
 run port="8080":
     PORT={{port}} {{sbcl}} --script src/main.lisp
