@@ -12,7 +12,8 @@ test: build
 		node tests/properties.js && \
 		node tests/smoke.js && \
 		node tests/fallback.js && \
-		node tests/boot.js; \
+		node tests/boot.js && \
+		node tests/reduced-motion.js; \
 	else \
 		echo "node not found: JS tests skipped"; \
 	fi

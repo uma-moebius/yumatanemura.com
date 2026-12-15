@@ -224,3 +224,9 @@ canvas {
     gap: clamp(28px, 6vh, 48px);
   }
 }
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}

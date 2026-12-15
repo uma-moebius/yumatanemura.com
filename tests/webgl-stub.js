@@ -98,11 +98,46 @@ function createPage(gl, viewport) {
 
   let frames = 0;
   const errors = [];
+  const windowListeners = {};
+  let motionListenerCount = 0;
+  const motionQueries = [];
 
   const windowObject = {
     scrollY: 0,
-    addEventListener() {},
+    addEventListener(type, listener) {
+      (windowListeners[type] ||= []).push(listener);
+    },
     cancelAnimationFrame() {},
+    matchMedia(query) {
+      const listeners = [];
+      const queryObject = {
+        media: query,
+        get matches() {
+          return viewport.reducedMotion === true;
+        },
+        addEventListener(type, listener) {
+          if (type === "change") {
+            listeners.push(listener);
+            motionListenerCount += 1;
+          }
+        },
+        removeEventListener(type, listener) {
+          if (type !== "change") return;
+          const index = listeners.indexOf(listener);
+          if (index >= 0) {
+            listeners.splice(index, 1);
+            motionListenerCount -= 1;
+          }
+        },
+        emitChange() {
+          for (const listener of listeners) {
+            listener({ media: query, matches: this.matches });
+          }
+        },
+      };
+      motionQueries.push(queryObject);
+      return queryObject;
+    },
   };
 
   Object.defineProperties(windowObject, {
@@ -145,7 +180,22 @@ function createPage(gl, viewport) {
     },
   };
 
-  return { context, canvas, errors, frameCount: () => frames, counts };
+  return {
+    context,
+    canvas,
+    errors,
+    frameCount: () => frames,
+    counts,
+    motionQueries,
+    motionListenerCount: () => motionListenerCount,
+    resize() {
+      for (const listener of windowListeners.resize || []) listener({});
+    },
+    setReducedMotion(value) {
+      viewport.reducedMotion = value;
+      for (const query of motionQueries) query.emitChange();
+    },
+  };
 }
 
 module.exports = { createGL, createPage };

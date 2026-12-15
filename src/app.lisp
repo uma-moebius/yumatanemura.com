@@ -93,8 +93,16 @@
                   (ps:@ renderer canvas)
                   frame)))
 
+(defun make-motion-query ()
+  (when (ps:@ window match-media)
+    (ps:chain window (match-media "(prefers-reduced-motion: reduce)"))))
+
 (defun make-session (canvas gl samples settings progress-source size-source)
-  (let ((now (ps:chain performance (now))))
+  (let* ((now (ps:chain performance (now)))
+         (motion-query (make-motion-query))
+         (reduced-motion (if (and motion-query (ps:@ motion-query matches))
+                             t
+                             ps:false)))
     (ps:create canvas canvas
                gl gl
                samples samples
@@ -109,7 +117,55 @@
                last now
                animation nil
                resize-observer nil
+               motion-query motion-query
+               reduced-motion reduced-motion
                running t)))
+
+(defun stop-loop (session)
+  (when (ps:@ session animation)
+    (ps:chain window (cancel-animation-frame (ps:@ session animation)))
+    (setf (ps:@ session animation) nil)))
+
+(defun render-static-frame (session)
+  (let ((renderer (ps:@ session renderer)))
+    (when renderer
+      (let* ((size-source (ps:@ session size-source))
+             (size (funcall (ps:@ size-source read)))
+             (canvas (ps:@ session canvas)))
+        (resize-renderer renderer size)
+        (let* ((progress-source (ps:@ session progress-source))
+               (progress (funcall (ps:@ progress-source read)))
+               (width (ps:@ canvas width))
+               (height (ps:@ canvas height))
+               (description (scene-description 0 progress width height
+                                               (ps:@ session world))))
+          (setf (ps:@ session progress) progress)
+          (setf (ps:@ session velocity) 0)
+          (render-frame renderer
+                        (ps:create width width
+                                   height height
+                                   time 0
+                                   progress progress
+                                   velocity 0
+                                   subject (ps:@ description subject)
+                                   view-projection (ps:@ description view-projection)
+                                   models (ps:@ description models))))))))
+
+(defun show-static-frame (session)
+  (when (and (ps:@ session running)
+             (ps:@ session reduced-motion))
+    (stop-loop session)
+    (let ((done nil))
+      (labels ((frame ()
+                 (setf (ps:@ session animation) nil)
+                 (when (and (ps:@ session running)
+                            (ps:@ session reduced-motion)
+                            (ps:@ session renderer))
+                   (render-static-frame session))
+                 (setf done t)))
+        (let ((animation (request-animation-frame frame)))
+          (unless done
+            (setf (ps:@ session animation) animation)))))))
 
 (defun start-loop (session)
   (labels ((frame (now)
@@ -154,7 +210,10 @@
     (funcall (ps:@ size-source measure))
     (when (ps:@ session renderer)
       (resize-renderer (ps:@ session renderer)
-                       (funcall (ps:@ size-source read))))))
+                       (funcall (ps:@ size-source read))))
+    (when (and (ps:@ session running)
+               (ps:@ session reduced-motion))
+      (render-static-frame session))))
 
 (defun watch-resize (session)
   (let ((measure (lambda () (measure-session session)))
@@ -170,11 +229,27 @@
             (ps:chain observer (observe element))
             (ps:chain observer (observe (ps:@ document document-element))))))))
 
+(defun watch-motion (session)
+  (let ((query (ps:@ session motion-query)))
+    (when (and query (ps:@ query add-event-listener))
+      (ps:chain query
+                (add-event-listener
+                 "change"
+                 (lambda ()
+                   (setf (ps:@ session reduced-motion)
+                         (if (ps:@ query matches) t ps:false))
+                   (if (ps:@ session reduced-motion)
+                       (progn
+                         (stop-loop session)
+                         (when (ps:@ session running)
+                           (show-static-frame session)))
+                       (when (ps:@ session running)
+                         (stop-loop session)
+                         (start-loop session)))))))))
+
 (defun pause-session (session)
   (setf (ps:@ session running) nil)
-  (when (ps:@ session animation)
-    (ps:chain window (cancel-animation-frame (ps:@ session animation)))
-    (setf (ps:@ session animation) nil)))
+  (stop-loop session))
 
 (defun resume-session (session)
   (unless (ps:@ session running)
@@ -186,7 +261,9 @@
       (setf (ps:@ session started) now)
       (setf (ps:@ session last) now))
     (setf (ps:@ session running) t)
-    (start-loop session)))
+    (if (ps:@ session reduced-motion)
+        (show-static-frame session)
+        (start-loop session))))
 
 (defun show-fallback ()
   (let ((fallback (ps:chain document (get-element-by-id "scene-fallback"))))
@@ -229,7 +306,10 @@
                          (lambda (event)
                            (resume-session session))))
               (watch-resize session)
-              (start-loop session)
+              (watch-motion session)
+              (if (ps:@ session reduced-motion)
+                  (show-static-frame session)
+                  (start-loop session))
               session)
             (:catch (condition)
               (ps:chain console (error condition))
