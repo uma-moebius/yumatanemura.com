@@ -57,17 +57,68 @@ function createGL() {
 }
 
 function createPage(gl, viewport) {
+  const counts = {
+    getElementById: 0,
+    clientWidth: 0,
+    clientHeight: 0,
+    innerHeight: 0,
+    devicePixelRatio: 0,
+    offsetHeight: 0,
+  };
+
   const canvas = {
     width: 0,
     height: 0,
-    clientWidth: viewport.width,
-    clientHeight: viewport.height,
     addEventListener() {},
     getContext: () => gl,
   };
 
+  Object.defineProperties(canvas, {
+    clientWidth: {
+      get() {
+        counts.clientWidth += 1;
+        return viewport.width;
+      },
+    },
+    clientHeight: {
+      get() {
+        counts.clientHeight += 1;
+        return viewport.height;
+      },
+    },
+  });
+
+  const spacer = {};
+  Object.defineProperty(spacer, "offsetHeight", {
+    get() {
+      counts.offsetHeight += 1;
+      return viewport.scrollHeight;
+    },
+  });
+
   let frames = 0;
   const errors = [];
+
+  const windowObject = {
+    scrollY: 0,
+    addEventListener() {},
+    cancelAnimationFrame() {},
+  };
+
+  Object.defineProperties(windowObject, {
+    innerHeight: {
+      get() {
+        counts.innerHeight += 1;
+        return viewport.height;
+      },
+    },
+    devicePixelRatio: {
+      get() {
+        counts.devicePixelRatio += 1;
+        return viewport.pixelRatio;
+      },
+    },
+  });
 
   const context = {
     console: {
@@ -77,17 +128,14 @@ function createPage(gl, viewport) {
       },
     },
     document: {
-      getElementById: () => canvas,
+      getElementById(id) {
+        counts.getElementById += 1;
+        return id === "scene-spacer" ? spacer : canvas;
+      },
       body: { textContent: "" },
       documentElement: { scrollHeight: viewport.scrollHeight },
     },
-    window: {
-      scrollY: 0,
-      innerHeight: viewport.height,
-      devicePixelRatio: viewport.pixelRatio,
-      addEventListener() {},
-      cancelAnimationFrame() {},
-    },
+    window: windowObject,
     performance: { now: () => 1000 },
     requestAnimationFrame(callback) {
       if (frames >= viewport.frames) return 0;
@@ -97,7 +145,7 @@ function createPage(gl, viewport) {
     },
   };
 
-  return { context, canvas, errors, frameCount: () => frames };
+  return { context, canvas, errors, frameCount: () => frames, counts };
 }
 
 module.exports = { createGL, createPage };

@@ -1,18 +1,43 @@
+(defun scroll-length (element)
+  (let ((total (if element
+                   (ps:@ element offset-height)
+                   (ps:chain document document-element scroll-height))))
+    (max 0 (- total (ps:@ window inner-height)))))
+
+(defun scroll-progress-at (length)
+  (if (> length 0)
+      (clamp (/ (ps:@ window scroll-y) length) 0 1)
+      0))
+
 (defun scroll-progress (element-id)
-  (let* ((element (ps:chain document (get-element-by-id element-id)))
-         (total (if element
-                    (ps:@ element offset-height)
-                    (ps:chain document document-element scroll-height)))
-         (length (- total (ps:@ window inner-height))))
-    (if (> length 0)
-        (clamp (/ (ps:@ window scroll-y) length) 0 1)
-        0)))
+  (scroll-progress-at
+   (scroll-length (ps:chain document (get-element-by-id element-id)))))
+
+(defun make-scroll-reader (element-id)
+  (let ((element (ps:chain document (get-element-by-id element-id)))
+        (length 0))
+    (labels ((measure ()
+               (setf length (scroll-length element)))
+             (read ()
+               (scroll-progress-at length)))
+      (measure)
+      (ps:create read read measure measure element element))))
 
 (defun canvas-size (canvas)
   (let* ((ratio (min (or (ps:@ window device-pixel-ratio) 1) 2))
          (width (max 1 (floor (* (ps:@ canvas client-width) ratio))))
          (height (max 1 (floor (* (ps:@ canvas client-height) ratio)))))
     (ps:create width width height height)))
+
+(defun make-canvas-size-reader (canvas)
+  (let ((size (canvas-size canvas)))
+    (labels ((measure ()
+               (let ((next (canvas-size canvas)))
+                 (setf (ps:@ size width) (ps:@ next width))
+                 (setf (ps:@ size height) (ps:@ next height))))
+             (read ()
+               size))
+      (ps:create read read measure measure))))
 
 (defun make-world (settings)
   (let ((scene (ps:@ settings scene)))
@@ -29,10 +54,9 @@
              pipeline (compile-pipeline gl settings (halftone-passes settings))
              scene-target (make-scene-target gl 1 1 samples)))
 
-(defun resize-renderer (renderer)
+(defun resize-renderer (renderer size)
   (let* ((gl (ps:@ renderer gl))
-         (canvas (ps:@ renderer canvas))
-         (size (canvas-size canvas)))
+         (canvas (ps:@ renderer canvas)))
     (unless (= (ps:@ canvas width) (ps:@ size width))
       (setf (ps:@ canvas width) (ps:@ size width)))
     (unless (= (ps:@ canvas height) (ps:@ size height))
@@ -69,32 +93,35 @@
                   (ps:@ renderer canvas)
                   frame)))
 
-(defun make-session (canvas gl samples settings read-progress)
+(defun make-session (canvas gl samples settings progress-source size-source)
   (let ((now (ps:chain performance (now))))
     (ps:create canvas canvas
                gl gl
                samples samples
                settings settings
-               read-progress read-progress
+               progress-source progress-source
+               size-source size-source
                world (make-world settings)
                renderer nil
                started now
-               progress (funcall read-progress)
+               progress (funcall (ps:@ progress-source read))
                velocity 0
                last now
                animation nil
+               resize-observer nil
                running t)))
 
 (defun start-loop (session)
   (labels ((frame (now)
              (when (ps:@ session running)
                (setf (ps:@ session animation) nil)
-               (resize-renderer (ps:@ session renderer))
+               (resize-renderer (ps:@ session renderer)
+                                (funcall (ps:@ (ps:@ session size-source) read)))
                (let* ((canvas (ps:@ session canvas))
                       (dt (max 0 (min 0.1 (/ (- now (ps:@ session last)) 1000))))
                       (rate (- 1 (exp (* -6 dt))))
                       (seconds (/ (- now (ps:@ session started)) 1000))
-                      (target (funcall (ps:@ session read-progress)))
+                      (target (funcall (ps:@ (ps:@ session progress-source) read)))
                       (instant (/ (- target (ps:@ session progress)) (max dt 0.0001))))
                  (setf (ps:@ session last) now)
                  (setf (ps:@ session progress)
@@ -118,6 +145,30 @@
                                             models (ps:@ description models)))))
                (setf (ps:@ session animation) (request-animation-frame frame)))))
     (setf (ps:@ session animation) (request-animation-frame frame))))
+
+(defun measure-session (session)
+  (let ((progress-source (ps:@ session progress-source))
+        (size-source (ps:@ session size-source)))
+    (when (ps:@ progress-source measure)
+      (funcall (ps:@ progress-source measure)))
+    (funcall (ps:@ size-source measure))
+    (when (ps:@ session renderer)
+      (resize-renderer (ps:@ session renderer)
+                       (funcall (ps:@ size-source read))))))
+
+(defun watch-resize (session)
+  (let ((measure (lambda () (measure-session session)))
+        (canvas (ps:@ session canvas))
+        (element (ps:@ (ps:@ session progress-source) element))
+        (resize-observer (ps:getprop window "ResizeObserver")))
+    (ps:chain window (add-event-listener "resize" measure))
+    (when resize-observer
+      (let ((observer (ps:new (resize-observer measure))))
+        (setf (ps:@ session resize-observer) observer)
+        (ps:chain observer (observe canvas))
+        (if element
+            (ps:chain observer (observe element))
+            (ps:chain observer (observe (ps:@ document document-element))))))))
 
 (defun pause-session (session)
   (setf (ps:@ session running) nil)
@@ -155,9 +206,12 @@
           nil)
         (let* ((samples (max 1 (min 4 (ps:chain gl (get-parameter
                                                     (ps:getprop gl "MAX_SAMPLES"))))))
-               (progress (or read-progress
-                             (lambda () (scroll-progress progress-element))))
-               (session (make-session canvas gl samples settings progress)))
+               (size-source (make-canvas-size-reader canvas))
+               (progress-source (if read-progress
+                                    (ps:create read read-progress measure nil)
+                                    (make-scroll-reader progress-element)))
+               (session (make-session canvas gl samples settings
+                                      progress-source size-source)))
           (ps:try
             (progn
               (setf (ps:@ session renderer)
@@ -174,6 +228,7 @@
                          "webglcontextrestored"
                          (lambda (event)
                            (resume-session session))))
+              (watch-resize session)
               (start-loop session)
               session)
             (:catch (condition)

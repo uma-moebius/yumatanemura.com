@@ -35,6 +35,20 @@ check("the canvas takes the device resolution", page.canvas.width === 2400);
 check("frames are requested", page.frameCount() > 0);
 check("scene and passes draw", stats.draws >= page.frameCount());
 check("uniforms are applied", stats.uniforms > 0);
+check(
+  "layout is measured once",
+  page.counts.clientWidth === 1 && page.counts.clientHeight === 1,
+);
+check(
+  "viewport is measured once",
+  page.counts.innerHeight === 1 &&
+    page.counts.devicePixelRatio === 1 &&
+    page.counts.offsetHeight === 1,
+);
+check(
+  "elements are looked up only during setup",
+  page.counts.getElementById === 2,
+);
 check("nothing reported an error", page.errors.length === 0);
 
 if (page.errors.length > 0) {

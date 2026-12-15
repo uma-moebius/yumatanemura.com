@@ -785,12 +785,36 @@ function runPipeline(gl, pipeline, quad, source, canvas, frame) {
     return null;
 };
 
-function scrollProgress(elementId) {
-    var element = document.getElementById(elementId);
+function scrollLength(element) {
     var total = element ? element.offsetHeight : document.documentElement.scrollHeight;
-    var length = total - window.innerHeight;
+    __PS_MV_REG = [];
+    return Math.max(0, total - window.innerHeight);
+};
+function scrollProgressAt(length) {
     __PS_MV_REG = [];
     return length > 0 ? clamp(window.scrollY / length, 0, 1) : 0;
+};
+function scrollProgress(elementId) {
+    __PS_MV_REG = [];
+    return scrollProgressAt(scrollLength(document.getElementById(elementId)));
+};
+function makeScrollReader(elementId) {
+    var element = document.getElementById(elementId);
+    var length = 0;
+    var measure = function () {
+        __PS_MV_REG = [];
+        return length = scrollLength(element);
+    };
+    var read = function () {
+        __PS_MV_REG = [];
+        return scrollProgressAt(length);
+    };
+    measure();
+    __PS_MV_REG = [];
+    return { read : read,
+             measure : measure,
+             element : element
+           };
 };
 function canvasSize(canvas) {
     var ratio = Math.min(window.devicePixelRatio || 1, 2);
@@ -798,6 +822,20 @@ function canvasSize(canvas) {
     var height = Math.max(1, Math.floor(canvas.clientHeight * ratio));
     __PS_MV_REG = [];
     return { width : width, height : height };
+};
+function makeCanvasSizeReader(canvas) {
+    var size = canvasSize(canvas);
+    var measure = function () {
+        var next = canvasSize(canvas);
+        size.width = next.width;
+        __PS_MV_REG = [];
+        return size.height = next.height;
+    };
+    var read = function () {
+        return size;
+    };
+    __PS_MV_REG = [];
+    return { read : read, measure : measure };
 };
 function makeWorld(settings) {
     var scene26 = settings.scene;
@@ -818,10 +856,9 @@ function createRenderer(gl, canvas, world, settings, samples) {
              sceneTarget : makeSceneTarget(gl, 1, 1, samples)
            };
 };
-function resizeRenderer(renderer) {
+function resizeRenderer(renderer, size) {
     var gl27 = renderer.gl;
     var canvas28 = renderer.canvas;
-    var size = canvasSize(canvas28);
     if (canvas28.width !== size.width) {
         canvas28.width = size.width;
     };
@@ -854,21 +891,23 @@ function renderFrame(renderer, frame) {
     __PS_MV_REG = [];
     return runPipeline(gl32, renderer.pipeline, renderer.quad, resolveSceneTarget(gl32, renderer.sceneTarget), renderer.canvas, frame);
 };
-function makeSession(canvas, gl, samples, settings, readProgress) {
+function makeSession(canvas, gl, samples, settings, progressSource, sizeSource) {
     var now33 = performance.now();
     __PS_MV_REG = [];
     return { canvas : canvas,
              gl : gl,
              samples : samples,
              settings : settings,
-             readProgress : readProgress,
+             progressSource : progressSource,
+             sizeSource : sizeSource,
              world : makeWorld(settings),
              renderer : null,
              started : now33,
-             progress : readProgress(),
+             progress : progressSource.read(),
              velocity : 0,
              last : now33,
              animation : null,
+             resizeObserver : null,
              running : true
            };
 };
@@ -876,12 +915,12 @@ function startLoop(session) {
     var frame = function (now) {
         if (session.running) {
             session.animation = null;
-            resizeRenderer(session.renderer);
+            resizeRenderer(session.renderer, session.sizeSource.read());
             var canvas34 = session.canvas;
             var dt = Math.max(0, Math.min(0.1, (now - session.last) / 1000));
             var rate = 1 - Math.exp(-6 * dt);
             var seconds = (now - session.started) / 1000;
-            var target = session.readProgress();
+            var target = session.progressSource.read();
             var instant = (target - session.progress) / Math.max(dt, 0.0001);
             session.last = now;
             session.progress += (target - session.progress) * rate;
@@ -905,6 +944,33 @@ function startLoop(session) {
     __PS_MV_REG = [];
     return session.animation = requestAnimationFrame(frame);
 };
+function measureSession(session) {
+    var progressSource37 = session.progressSource;
+    var sizeSource38 = session.sizeSource;
+    if (progressSource37.measure) {
+        progressSource37.measure();
+    };
+    sizeSource38.measure();
+    __PS_MV_REG = [];
+    return session.renderer ? resizeRenderer(session.renderer, sizeSource38.read()) : null;
+};
+function watchResize(session) {
+    var measure = function () {
+        __PS_MV_REG = [];
+        return measureSession(session);
+    };
+    var canvas39 = session.canvas;
+    var element40 = session.progressSource.element;
+    var resizeObserver = window['ResizeObserver'];
+    window.addEventListener('resize', measure);
+    if (resizeObserver) {
+        var observer = new resizeObserver(measure);
+        session.resizeObserver = observer;
+        observer.observe(canvas39);
+        __PS_MV_REG = [];
+        return element40 ? observer.observe(element40) : observer.observe(document.documentElement);
+    };
+};
 function pauseSession(session) {
     session.running = null;
     if (session.animation) {
@@ -915,9 +981,9 @@ function pauseSession(session) {
 function resumeSession(session) {
     if (!session.running) {
         session.renderer = createRenderer(session.gl, session.canvas, session.world, session.settings, session.samples);
-        var now37 = performance.now();
-        session.started = now37;
-        session.last = now37;
+        var now41 = performance.now();
+        session.started = now41;
+        session.last = now41;
         session.running = true;
         __PS_MV_REG = [];
         return startLoop(session);
@@ -928,20 +994,20 @@ function showFallback() {
     return fallback ? (fallback.hidden = false) : null;
 };
 function start() {
-    var _js39 = arguments.length;
-    for (var n38 = 0; n38 < _js39; n38 += 2) {
-        switch (arguments[n38]) {
+    var _js43 = arguments.length;
+    for (var n42 = 0; n42 < _js43; n42 += 2) {
+        switch (arguments[n42]) {
         case 'canvas-id':
-            canvasId = arguments[n38 + 1];
+            canvasId = arguments[n42 + 1];
             break;
         case 'progress-element':
-            progressElement = arguments[n38 + 1];
+            progressElement = arguments[n42 + 1];
             break;
         case 'settings':
-            settings = arguments[n38 + 1];
+            settings = arguments[n42 + 1];
             break;
         case 'read-progress':
-            readProgress = arguments[n38 + 1];
+            readProgress = arguments[n42 + 1];
         };
     };
     var canvasId = 'undefined' === typeof canvasId ? 'scene' : canvasId;
@@ -957,11 +1023,9 @@ function start() {
         return null;
     } else {
         var samples = Math.max(1, Math.min(4, gl.getParameter(gl['MAX_SAMPLES'])));
-        var progress = readProgress || function () {
-            __PS_MV_REG = [];
-            return scrollProgress(progressElement);
-        };
-        var session = makeSession(canvas, gl, samples, settings, progress);
+        var sizeSource = makeCanvasSizeReader(canvas);
+        var progressSource = readProgress ? { read : readProgress, measure : null } : makeScrollReader(progressElement);
+        var session = makeSession(canvas, gl, samples, settings, progressSource, sizeSource);
         try {
             session.renderer = createRenderer(gl, canvas, session.world, settings, samples);
             gl.clearColor(0, 0, 0, 0);
@@ -974,6 +1038,7 @@ function start() {
                 __PS_MV_REG = [];
                 return resumeSession(session);
             });
+            watchResize(session);
             startLoop(session);
             __PS_MV_REG = [];
             return session;
