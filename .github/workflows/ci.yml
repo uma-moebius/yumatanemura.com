@@ -29,5 +29,8 @@ jobs:
       - name: Build and test
         run: make test
 
-      - name: Check generated JavaScript
+      - name: Check JavaScript syntax
         run: npm run build
+
+      - name: Check generated scene.js is up to date
+        run: git diff --exit-code -- public/scene.js
