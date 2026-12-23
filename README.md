@@ -7,7 +7,7 @@
 - ParenScript（Quicklisp が初回ビルド時に導入）
 - Node（任意。JS テストのみ）
 
-`make` を使う。Nix と just は不要。
+`make` を使う。
 
 ## 表示要件
 
