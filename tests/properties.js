@@ -153,23 +153,55 @@ check(
   sceneDescription(0, 1, 1200, 800, world).models.length === cells.length,
 );
 
-const step = 1 / 60;
-const speeds = [];
-for (let index = 0; index < 600; ++index) {
-  const before = matrix3(rotation(index * step));
-  const after = matrix3(rotation((index + 1) * step));
-  speeds.push((relativeAngle(before, after) * 180) / Math.PI);
-}
-const minimum = Math.min(...speeds);
-const maximum = Math.max(...speeds);
-const mean = speeds.reduce((sum, value) => sum + value, 0) / speeds.length;
-const deviation = Math.sqrt(
-  speeds.reduce((sum, value) => sum + (value - mean) ** 2, 0) / speeds.length,
+const atZero = matrix3(rotation(0));
+
+const transformNormal = (matrix, vector) => matrix.map((row) =>
+  row[0] * vector[0] + row[1] * vector[1] + row[2] * vector[2],
 );
+const front = transformNormal(atZero, [0, 0, 1]);
+const left = transformNormal(atZero, [-1, 0, 0]);
+const top = transformNormal(atZero, [0, 1, 0]);
+const right = transformNormal(atZero, [1, 0, 0]);
+const bottom = transformNormal(atZero, [0, -1, 0]);
 check(
-  "rotation speed is uniform",
-  maximum - minimum < 0.01 && deviation < 0.001,
+  "t=0 shows the front, left side and top",
+  front[2] > 0.5 && left[2] > 0.2 && top[2] > 0.1 &&
+    right[2] < 0 && bottom[2] < 0,
 );
+
+const period = scene.rotation.swayPeriod;
+check(
+  "rotation sways away from the base pose",
+  relativeAngle(atZero, matrix3(rotation(period / 4))) > 0.01,
+);
+
+const swayLimit = scene.rotation.swayYaw + scene.rotation.swayTilt + 1e-6;
+let maxAngleFromBase = 0;
+for (let index = 0; index < 2000; ++index) {
+  const seconds = index * 0.37;
+  maxAngleFromBase = Math.max(
+    maxAngleFromBase,
+    relativeAngle(atZero, matrix3(rotation(seconds))),
+  );
+  const longSeconds = 1000 + index * 137.13;
+  maxAngleFromBase = Math.max(
+    maxAngleFromBase,
+    relativeAngle(atZero, matrix3(rotation(longSeconds))),
+  );
+}
+check("rotation stays within the sway bound forever", maxAngleFromBase <= swayLimit);
+
+let periodicError = 0;
+for (const seconds of [0, 1.3, 100, 4321.7]) {
+  const before = matrix3(rotation(seconds));
+  const after = matrix3(rotation(seconds + period));
+  for (let i = 0; i < 3; ++i) {
+    for (let j = 0; j < 3; ++j) {
+      periodicError = Math.max(periodicError, Math.abs(before[i][j] - after[i][j]));
+    }
+  }
+}
+check("rotation repeats without accumulating", periodicError < 1e-6);
 
 check("smooth-step clamps below", smoothStep(0.2, 0.8, 0.1) === 0);
 check("smooth-step clamps above", smoothStep(0.2, 0.8, 0.9) === 1);

@@ -81,11 +81,16 @@
     cells))
 
 (defun auto-rotation (seconds rotation)
-  (quaternion-matrix
-   (quaternion-multiply
-    (axis-angle-quaternion (array 0 1 0) (* seconds (ps:@ rotation yaw)))
-    (axis-angle-quaternion (normalize (ps:@ rotation axis))
-                           (* seconds (ps:@ rotation roll))))))
+  (let* ((sway (sin (* (/ seconds (ps:@ rotation sway-period))
+                       6.283185307179586)))
+         (yaw (+ (ps:@ rotation base-yaw) (* (ps:@ rotation sway-yaw) sway)))
+         (tilt (+ (ps:@ rotation base-tilt) (* (ps:@ rotation sway-tilt) sway))))
+    (quaternion-matrix
+     (quaternion-multiply
+      (quaternion-multiply
+       (axis-angle-quaternion (array 0 1 0) yaw)
+       (axis-angle-quaternion (array 1 0 0) tilt))
+      (axis-angle-quaternion (array 0 0 1) (ps:@ rotation base-roll))))))
 
 (defun scene-parameters (progress scene)
   (let* ((morph (ps:@ scene morph))

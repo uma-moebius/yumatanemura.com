@@ -92,9 +92,12 @@ function makeSettings() {
                        baseDistance : 5.0,
                        cameraSpread : 0.95,
                        solidBelow : 0.03,
-                       rotation : { yaw : 0.05,
-                                    axis : [0.45, 1, 0.3],
-                                    roll : 0.28
+                       rotation : { baseYaw : 0.46,
+                                    baseTilt : 0.3,
+                                    baseRoll : 0.04,
+                                    swayYaw : 0.035,
+                                    swayTilt : 0.015,
+                                    swayPeriod : 12
                                   },
                        morph : { linesStart : 0.03,
                                  linesEnd : 0.22,
@@ -238,8 +241,11 @@ function buildCells(divisions, shatter) {
     return cells;
 };
 function autoRotation(seconds, rotation) {
+    var sway = Math.sin((seconds / rotation.swayPeriod) * 6.2831855);
+    var yaw = rotation.baseYaw + rotation.swayYaw * sway;
+    var tilt = rotation.baseTilt + rotation.swayTilt * sway;
     __PS_MV_REG = [];
-    return quaternionMatrix(quaternionMultiply(axisAngleQuaternion([0, 1, 0], seconds * rotation.yaw), axisAngleQuaternion(normalize(rotation.axis), seconds * rotation.roll)));
+    return quaternionMatrix(quaternionMultiply(quaternionMultiply(axisAngleQuaternion([0, 1, 0], yaw), axisAngleQuaternion([1, 0, 0], tilt)), axisAngleQuaternion([0, 0, 1], rotation.baseRoll)));
 };
 function sceneParameters(progress, scene) {
     var morph7 = scene.morph;

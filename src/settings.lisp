@@ -9,9 +9,12 @@
           base-distance 5.0
           camera-spread 0.95
           solid-below 0.03
-          rotation (ps:create yaw 0.05
-                              axis (array 0.45 1 0.3)
-                              roll 0.28)
+          rotation (ps:create base-yaw 0.46
+                              base-tilt 0.30
+                              base-roll 0.04
+                              sway-yaw 0.035
+                              sway-tilt 0.015
+                              sway-period 12)
           morph (ps:create lines-start 0.03
                            lines-end 0.22
                            spread-start 0.15
