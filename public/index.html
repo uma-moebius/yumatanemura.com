@@ -25,20 +25,14 @@
   </nav>
 </header>
 <div class="scene" id="scene-spacer" aria-hidden="true"></div>
-<main id="about" class="about">
-  <div class="card">
-    <div class="card__body">
-      <div class="about__text">
-        <p class="about__ja">種村優真。2003年生まれ。<br>イラストレーター、デザイナー。</p>
-        <p class="about__en" lang="en">Yuma Tanemura. Born 2003.<br>Illustrator and designer.</p>
-      </div>
-      <figure class="about__photo">
-        <img src="https://media.yumatanemura.com/portrait.webp" width="720" height="720" alt="種村優真" draggable="false">
-        <figcaption class="caption">2025年9月27日</figcaption>
-      </figure>
-    </div>
-  </div>
-</main>
+<div class="about-stage" id="about-stage">
+  <main id="about" class="about">
+    <canvas class="about-cover" id="about-cover" aria-hidden="true" hidden></canvas>
+    <figure class="about__portrait">
+      <img src="https://media.yumatanemura.com/portrait.webp" width="720" height="720" alt="種村優真" draggable="false">
+    </figure>
+  </main>
+</div>
 <footer>
   <div class="corner corner--bl">
     <p class="caption">Common Lisp<br>Parenscript / WebGL<br>2026年。寸法可変。</p>
