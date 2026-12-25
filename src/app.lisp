@@ -93,6 +93,12 @@
                   (ps:@ renderer canvas)
                   frame)))
 
+(defparameter *drag-slerp-rate* 15)
+(defparameter *drag-decay-rate* 5)
+(defparameter *drag-max-speed* 8)
+(defparameter *drag-coast-threshold* 0.12)
+(defparameter *drag-idle-seconds* 0.12)
+
 (defun make-motion-query ()
   (when (ps:@ window match-media)
     (ps:chain window (match-media "(prefers-reduced-motion: reduce)"))))
@@ -102,7 +108,8 @@
          (motion-query (make-motion-query))
          (reduced-motion (if (and motion-query (ps:@ motion-query matches))
                              t
-                             ps:false)))
+                             ps:false))
+         (drag-hint (ps:chain document (get-element-by-id "drag-hint"))))
     (ps:create canvas canvas
                gl gl
                samples samples
@@ -111,20 +118,168 @@
                size-source size-source
                world (make-world settings)
                renderer nil
-               started now
                progress (funcall (ps:@ progress-source read))
                velocity 0
                last now
+               spin-seconds 0
+               drag-rotation (array 0 0 0 1)
+               drag-target (array 0 0 0 1)
+               drag-velocity (array 0 0 0)
+               coasting ps:false
+               dragging ps:false
+               drag-pointer-id nil
+               drag-pointer-type nil
+               drag-origin nil
+               drag-vector nil
+               drag-last-time now
                animation nil
                resize-observer nil
                motion-query motion-query
                reduced-motion reduced-motion
+               drag-hint drag-hint
                running t)))
 
 (defun stop-loop (session)
   (when (ps:@ session animation)
     (ps:chain window (cancel-animation-frame (ps:@ session animation)))
     (setf (ps:@ session animation) nil)))
+
+(defun drag-progress (session)
+  (funcall (ps:@ (ps:@ session progress-source) read)))
+
+(defun drag-enabled-p (session)
+  (< (drag-progress session)
+     (ps:@ (ps:@ (ps:@ session settings) scene) morph spread-start)))
+
+(defun pointer-vector (canvas event)
+  (let* ((rect (ps:chain canvas (get-bounding-client-rect)))
+         (width (if (> (ps:@ rect width) 0) (ps:@ rect width) 1))
+         (height (if (> (ps:@ rect height) 0) (ps:@ rect height) 1))
+         (x (- (* (/ (- (ps:@ event client-x) (ps:@ rect left)) width) 2) 1))
+         (y (- 1 (* (/ (- (ps:@ event client-y) (ps:@ rect top)) height) 2))))
+    (arcball-vector x y)))
+
+(defun stop-coast (session)
+  (setf (ps:@ session coasting) ps:false)
+  (setf (ps:@ session drag-velocity) (array 0 0 0)))
+
+(defun end-drag (session)
+  (let ((canvas (ps:@ session canvas))
+        (pointer-id (ps:@ session drag-pointer-id)))
+    (when (and canvas (not (null pointer-id)) (ps:@ canvas release-pointer-capture))
+      (when (and (ps:@ canvas has-pointer-capture)
+                 (ps:chain canvas (has-pointer-capture pointer-id)))
+        (ps:try (ps:chain canvas (release-pointer-capture pointer-id))
+                (:catch (condition) nil))))
+    (setf (ps:@ session dragging) ps:false)
+    (setf (ps:@ session drag-pointer-id) nil)
+    (setf (ps:@ session drag-pointer-type) nil)
+    (setf (ps:@ session drag-origin) nil)
+    (setf (ps:@ session drag-vector) nil)
+    (when (and canvas (ps:@ canvas class-list))
+      (ps:chain canvas class-list (remove "is-dragging")))))
+
+(defun set-drag-hint-hidden (session hidden)
+  (let ((hint (ps:@ session drag-hint)))
+    (when hint
+      (setf (ps:@ hint hidden) hidden))))
+
+(defun begin-pointer (session event)
+  (let ((canvas (ps:@ session canvas)))
+    (when (and (or (not (string= (ps:@ event pointer-type) "mouse"))
+                   (= (ps:@ event button) 0))
+               (null (ps:@ session drag-pointer-id))
+               (drag-enabled-p session))
+      (setf (ps:@ session drag-pointer-id) (ps:@ event pointer-id))
+      (setf (ps:@ session drag-pointer-type) (ps:@ event pointer-type))
+      (setf (ps:@ session drag-origin)
+            (array (ps:@ event client-x) (ps:@ event client-y)))
+      (setf (ps:@ session drag-vector) (pointer-vector canvas event))
+      (stop-coast session)
+      (setf (ps:@ session dragging) ps:false))))
+
+(defun move-pointer (session event)
+  (let ((canvas (ps:@ session canvas)))
+    (when (and (not (null (ps:@ session drag-pointer-id)))
+               (= (ps:@ event pointer-id) (ps:@ session drag-pointer-id)))
+      (if (not (drag-enabled-p session))
+          (progn (end-drag session) (stop-coast session))
+          (let* ((origin (ps:@ session drag-origin))
+                 (dx (- (ps:@ event client-x) (aref origin 0)))
+                 (dy (- (ps:@ event client-y) (aref origin 1)))
+                 (distance (ps:chain |Math| (hypot dx dy)))
+                 (mouse (string= (ps:@ session drag-pointer-type) "mouse")))
+            (when (or (ps:@ session dragging)
+                      (if mouse
+                          (>= distance 2)
+                          (and (> (abs dx) (abs dy)) (>= distance 8))))
+              (let ((next (pointer-vector canvas event))
+                    (now (ps:chain performance (now))))
+                (if (not (ps:@ session dragging))
+                    (progn
+                      (setf (ps:@ session dragging) t)
+                      (setf (ps:@ session drag-vector) next)
+                      (stop-coast session)
+                      (setf (ps:@ session drag-last-time) now)
+                      (set-drag-hint-hidden session t)
+                      (when (ps:@ canvas class-list)
+                        (ps:chain canvas class-list (add "is-dragging")))
+                      (when (ps:@ canvas set-pointer-capture)
+                        (ps:try (ps:chain canvas (set-pointer-capture (ps:@ event pointer-id)))
+                                (:catch (condition) nil))))
+                    (let* ((previous (ps:@ session drag-vector))
+                           (delta (arcball-delta previous next))
+                           (dt (max 0.001 (/ (- now (ps:@ session drag-last-time)) 1000))))
+                      (setf (ps:@ session drag-target)
+                            (quaternion-normalize
+                             (quaternion-multiply delta (ps:@ session drag-target))))
+                      (setf (ps:@ session drag-vector) next)
+                      (setf (ps:@ session drag-last-time) now)
+                      (if (ps:@ session reduced-motion)
+                          (progn
+                            (setf (ps:@ session drag-rotation)
+                                  (ps:@ session drag-target))
+                            (stop-coast session))
+                          (let* ((sample (angular-velocity delta dt *drag-max-speed*)))
+                            (setf (ps:@ session drag-velocity)
+                                  (blend-velocity (ps:@ session drag-velocity)
+                                                  sample 0.5)))))))
+              (when (and (ps:@ session reduced-motion)
+                         (ps:@ session renderer))
+                (render-static-frame session))
+              (ps:chain event (prevent-default))))))))
+
+(defun release-pointer (session event)
+  (when (and (not (null (ps:@ session drag-pointer-id)))
+             (= (ps:@ event pointer-id) (ps:@ session drag-pointer-id)))
+    (if (ps:@ session reduced-motion)
+        (progn (end-drag session) (stop-coast session))
+        (let ((speed (vector-length (ps:@ session drag-velocity))))
+          (end-drag session)
+          (if (>= speed *drag-coast-threshold*)
+              (setf (ps:@ session coasting) t)
+              (stop-coast session))))))
+
+(defun watch-drag (session)
+  (let ((canvas (ps:@ session canvas)))
+    (ps:chain canvas
+              (add-event-listener "pointerdown"
+                                  (lambda (event) (begin-pointer session event))))
+    (ps:chain canvas
+              (add-event-listener "pointermove"
+                                  (lambda (event) (move-pointer session event))))
+    (ps:chain canvas
+              (add-event-listener "pointerup"
+                                  (lambda (event) (release-pointer session event))))
+    (ps:chain canvas
+              (add-event-listener "pointercancel"
+                                  (lambda (event) (release-pointer session event))))))
+
+(defun watch-drag-hint (session)
+  (ps:chain window
+            (add-event-listener "scroll"
+                                (lambda ()
+                                  (set-drag-hint-hidden session t)))))
 
 (defun render-static-frame (session)
   (let ((renderer (ps:@ session renderer)))
@@ -138,7 +293,8 @@
                (width (ps:@ canvas width))
                (height (ps:@ canvas height))
                (description (scene-description 0 progress width height
-                                               (ps:@ session world))))
+                                               (ps:@ session world)
+                                               (ps:@ session drag-rotation))))
           (setf (ps:@ session progress) progress)
           (setf (ps:@ session velocity) 0)
           (render-frame renderer
@@ -166,6 +322,36 @@
           (unless done
             (setf (ps:@ session animation) animation)))))))
 
+(defun step-drag (session dt now)
+  (when (and (ps:@ session dragging)
+             (> (- now (ps:@ session drag-last-time))
+                (* 1000 *drag-idle-seconds*)))
+    (setf (ps:@ session drag-velocity) (array 0 0 0)))
+  (when (ps:@ session dragging)
+    (setf (ps:@ session drag-velocity)
+          (decay-velocity (ps:@ session drag-velocity) dt *drag-decay-rate*)))
+  (when (ps:@ session coasting)
+    (let ((speed (vector-length (ps:@ session drag-velocity))))
+      (if (< speed *drag-coast-threshold*)
+          (stop-coast session)
+          (let* ((axis (normalize (ps:@ session drag-velocity)))
+                 (delta (axis-angle-quaternion axis (* speed dt))))
+            (setf (ps:@ session drag-target)
+                  (quaternion-normalize
+                   (quaternion-multiply delta (ps:@ session drag-target))))
+            (setf (ps:@ session drag-velocity)
+                  (decay-velocity (ps:@ session drag-velocity) dt *drag-decay-rate*))
+            (when (< (vector-length (ps:@ session drag-velocity))
+                     *drag-coast-threshold*)
+              (stop-coast session))))))
+  (let* ((rotation (ps:@ session drag-rotation))
+         (target (ps:@ session drag-target))
+         (alpha (- 1 (exp (* (- *drag-slerp-rate*) dt)))))
+    (if (> (abs (quaternion-dot rotation target)) 0.999999)
+        (setf (ps:@ session drag-rotation) target)
+        (setf (ps:@ session drag-rotation)
+              (quaternion-slerp rotation target alpha)))))
+
 (defun start-loop (session)
   (labels ((frame (now)
              (when (ps:@ session running)
@@ -175,9 +361,12 @@
                (let* ((canvas (ps:@ session canvas))
                       (dt (max 0 (min 0.1 (/ (- now (ps:@ session last)) 1000))))
                       (rate (- 1 (exp (* -6 dt))))
-                      (seconds (/ (- now (ps:@ session started)) 1000))
                       (target (funcall (ps:@ (ps:@ session progress-source) read)))
                       (instant (/ (- target (ps:@ session progress)) (max dt 0.0001))))
+                 (when (and (ps:@ session dragging)
+                            (not (drag-enabled-p session)))
+                   (end-drag session)
+                   (stop-coast session))
                  (setf (ps:@ session last) now)
                  (setf (ps:@ session progress)
                        (+ (ps:@ session progress)
@@ -185,10 +374,17 @@
                  (setf (ps:@ session velocity)
                        (+ (ps:@ session velocity)
                           (* (- instant (ps:@ session velocity)) rate)))
+                 (step-drag session dt now)
+                 (unless (or (ps:@ session dragging) (ps:@ session coasting))
+                   (setf (ps:@ session spin-seconds)
+                         (+ (ps:@ session spin-seconds) dt)))
                  (let* ((width (ps:@ canvas width))
                         (height (ps:@ canvas height))
-                        (description (scene-description seconds (ps:@ session progress)
-                                                        width height (ps:@ session world))))
+                        (seconds (ps:@ session spin-seconds))
+                        (description (scene-description
+                                      seconds (ps:@ session progress)
+                                      width height (ps:@ session world)
+                                      (ps:@ session drag-rotation))))
                    (render-frame (ps:@ session renderer)
                                  (ps:create width width
                                             height height
@@ -238,6 +434,10 @@
                          (if (ps:@ query matches) t ps:false))
                    (if (ps:@ session reduced-motion)
                        (progn
+                         (end-drag session)
+                         (stop-coast session)
+                         (setf (ps:@ session drag-rotation)
+                               (ps:@ session drag-target))
                          (stop-loop session)
                          (when (ps:@ session running)
                            (show-static-frame session)))
@@ -246,6 +446,8 @@
                          (start-loop session)))))))))
 
 (defun pause-session (session)
+  (end-drag session)
+  (stop-coast session)
   (setf (ps:@ session running) nil)
   (stop-loop session))
 
@@ -255,8 +457,8 @@
           (create-renderer (ps:@ session gl) (ps:@ session canvas)
                            (ps:@ session world) (ps:@ session settings)
                            (ps:@ session samples)))
+    (stop-coast session)
     (let ((now (ps:chain performance (now))))
-      (setf (ps:@ session started) now)
       (setf (ps:@ session last) now))
     (setf (ps:@ session running) t)
     (if (ps:@ session reduced-motion)
@@ -291,6 +493,7 @@
             (progn
               (setf (ps:@ session renderer)
                     (create-renderer gl canvas (ps:@ session world) settings samples))
+              (set-drag-hint-hidden session ps:false)
               (ps:chain gl (clear-color 0 0 0 0))
               (ps:chain canvas
                         (add-event-listener
@@ -305,6 +508,8 @@
                            (resume-session session))))
               (watch-resize session)
               (watch-motion session)
+              (watch-drag session)
+              (watch-drag-hint session)
               (if (ps:@ session reduced-motion)
                   (show-static-frame session)
                   (start-loop session))

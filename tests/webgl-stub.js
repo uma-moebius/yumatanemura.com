@@ -1,5 +1,5 @@
 function createGL() {
-  const stats = { draws: 0, uniforms: 0, frames: 0, uniformCalls: {} };
+  const stats = { draws: 0, uniforms: 0, frames: 0, uniformCalls: {}, lastModel: null };
   const constants = {
     COMPILE_STATUS: 1,
     LINK_STATUS: 2,
@@ -88,12 +88,22 @@ function createGL() {
         case "uniform2fv":
         case "uniform3fv":
         case "uniform4fv":
-        case "uniformMatrix4fv":
           return (location) => {
             stats.uniforms += 1;
             if (location && location.name) {
               stats.uniformCalls[location.name] =
                 (stats.uniformCalls[location.name] || 0) + 1;
+            }
+          };
+        case "uniformMatrix4fv":
+          return (location, transpose, value) => {
+            stats.uniforms += 1;
+            if (location && location.name) {
+              stats.uniformCalls[location.name] =
+                (stats.uniformCalls[location.name] || 0) + 1;
+              if (location.name === "uModel") {
+                stats.lastModel = Array.from(value);
+              }
             }
           };
         case "drawArrays":
@@ -120,11 +130,29 @@ function createPage(gl, viewport) {
     offsetHeight: 0,
   };
 
+  const hint = { hidden: true };
+  const canvasListeners = {};
+  let capturedPointer = null;
   const canvas = {
     width: 0,
     height: 0,
-    addEventListener() {},
+    classList: { add() {}, remove() {} },
+    addEventListener(type, listener) {
+      (canvasListeners[type] ||= []).push(listener);
+    },
     getContext: () => gl,
+    getBoundingClientRect() {
+      return { left: 0, top: 0, width: viewport.width, height: viewport.height };
+    },
+    setPointerCapture(id) {
+      capturedPointer = id;
+    },
+    releasePointerCapture(id) {
+      if (capturedPointer === id) capturedPointer = null;
+    },
+    hasPointerCapture(id) {
+      return capturedPointer === id;
+    },
   };
 
   Object.defineProperties(canvas, {
@@ -219,7 +247,9 @@ function createPage(gl, viewport) {
     document: {
       getElementById(id) {
         counts.getElementById += 1;
-        return id === "scene-spacer" ? spacer : canvas;
+        if (id === "scene-spacer") return spacer;
+        if (id === "drag-hint") return hint;
+        return canvas;
       },
       body: { textContent: "" },
       documentElement: { scrollHeight: viewport.scrollHeight },
@@ -237,8 +267,13 @@ function createPage(gl, viewport) {
   return {
     context,
     canvas,
+    canvasListeners,
+    hint,
     errors,
     frameCount: () => frames,
+    dispatchWindow(type) {
+      for (const listener of windowListeners[type] || []) listener({});
+    },
     counts,
     motionQueries,
     motionListenerCount: () => motionListenerCount,

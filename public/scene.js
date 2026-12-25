@@ -82,6 +82,102 @@ function quaternionMatrix(q) {
     __PS_MV_REG = [];
     return new Float32Array([1 - 2 * (y * y + z * z), 2 * (x * y + z * w), 2 * (x * z - y * w), 0, 2 * (x * y - z * w), 1 - 2 * (x * x + z * z), 2 * (y * z + x * w), 0, 2 * (x * z + y * w), 2 * (y * z - x * w), 1 - 2 * (x * x + y * y), 0, 0, 0, 0, 1]);
 };
+function quaternionNormalize(q) {
+    var length = Math.sqrt(q[0] * q[0] + q[1] * q[1] + q[2] * q[2] + q[3] * q[3]);
+    __PS_MV_REG = [];
+    return length > 0 ? [q[0] / length, q[1] / length, q[2] / length, q[3] / length] : [0, 0, 0, 1];
+};
+function arcballVector(x, y) {
+    var radiusSquared = x * x + y * y;
+    if (radiusSquared <= 1) {
+        __PS_MV_REG = [];
+        return [x, y, Math.sqrt(1 - radiusSquared)];
+    } else {
+        var length = Math.sqrt(radiusSquared);
+        __PS_MV_REG = [];
+        return [x / length, y / length, 0];
+    };
+};
+function arcballDelta(from, to) {
+    var axis = cross(from, to);
+    var dot = dotProduct(from, to);
+    var w = 1 + dot;
+    var length = Math.sqrt(axis[0] * axis[0] + axis[1] * axis[1] + axis[2] * axis[2] + w * w);
+    if (length < 0.000000001) {
+        if (dot > 0.000000001) {
+            __PS_MV_REG = [];
+            return [0, 0, 0, 1];
+        } else {
+            var candidate = cross(from, [0, 1, 0]);
+            var fallback = cross(from, [1, 0, 0]);
+            var perpendicular = dotProduct(candidate, candidate) > 0.000001 ? candidate : fallback;
+            __PS_MV_REG = [];
+            return quaternionNormalize([perpendicular[0], perpendicular[1], perpendicular[2], 0]);
+        };
+    } else {
+        __PS_MV_REG = [];
+        return [axis[0] / length, axis[1] / length, axis[2] / length, w / length];
+    };
+};
+function quaternionDot(a, b) {
+    return a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3];
+};
+function quaternionSlerp(a, b, amount) {
+    var amount1 = clamp(amount, 0, 1);
+    var dot = quaternionDot(a, b);
+    var sign = dot < 0 ? -1 : 1;
+    var dot2 = dot * sign;
+    var bx = sign * b[0];
+    var by = sign * b[1];
+    var bz = sign * b[2];
+    var bw = sign * b[3];
+    if (dot2 > 0.9995) {
+        __PS_MV_REG = [];
+        return quaternionNormalize([(1 - amount1) * a[0] + amount1 * bx, (1 - amount1) * a[1] + amount1 * by, (1 - amount1) * a[2] + amount1 * bz, (1 - amount1) * a[3] + amount1 * bw]);
+    } else {
+        var theta = Math.acos(clamp(dot2, -1, 1));
+        var sine = Math.sin(theta);
+        var wa = Math.sin((1 - amount1) * theta) / sine;
+        var wb = Math.sin(amount1 * theta) / sine;
+        __PS_MV_REG = [];
+        return quaternionNormalize([wa * a[0] + wb * bx, wa * a[1] + wb * by, wa * a[2] + wb * bz, wa * a[3] + wb * bw]);
+    };
+};
+function quaternionAxisAngle(q) {
+    var q3 = quaternionNormalize(q);
+    var q4 = q3[3] < 0 ? [-q3[0], -q3[1], -q3[2], -q3[3]] : q3;
+    var w = clamp(q4[3], -1, 1);
+    var angle = 2 * Math.acos(w);
+    var sine = Math.sqrt(Math.max(0, 1 - w * w));
+    __PS_MV_REG = [];
+    return sine < 0.000001 ? [0, 0, 0, angle] : [q4[0] / sine, q4[1] / sine, q4[2] / sine, angle];
+};
+function vectorLength(v) {
+    __PS_MV_REG = [];
+    return Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
+};
+function angularVelocity(delta, dt, maxSpeed) {
+    var axisAngle = quaternionAxisAngle(delta);
+    var angle = axisAngle[3];
+    if (angle <= 0.000000001) {
+        __PS_MV_REG = [];
+        return [0, 0, 0];
+    } else {
+        var speed = dt > 0.000001 ? angle / dt : 0;
+        var clamped = Math.min(speed, maxSpeed);
+        __PS_MV_REG = [];
+        return [clamped * axisAngle[0], clamped * axisAngle[1], clamped * axisAngle[2]];
+    };
+};
+function blendVelocity(previous, next, blend) {
+    var keep = 1 - blend;
+    return [keep * previous[0] + blend * next[0], keep * previous[1] + blend * next[1], keep * previous[2] + blend * next[2]];
+};
+function decayVelocity(velocity, dt, rate) {
+    var factor = Math.exp(-(rate * dt));
+    __PS_MV_REG = [];
+    return [factor * velocity[0], factor * velocity[1], factor * velocity[2]];
+};
 
 function makeSettings() {
     return { scene : { divisions : 5,
@@ -95,9 +191,7 @@ function makeSettings() {
                        rotation : { baseYaw : 0.46,
                                     baseTilt : 0.3,
                                     baseRoll : 0.04,
-                                    swayYaw : 0.035,
-                                    swayTilt : 0.015,
-                                    swayPeriod : 12
+                                    spin : 0.05
                                   },
                        morph : { linesStart : 0.03,
                                  linesEnd : 0.22,
@@ -154,17 +248,17 @@ function pitchFor(width, cellCount) {
 };
 function stageSize(stage, width, height, pitch) {
     if (stage.kind === 'grid') {
-        var angle1 = stage.angle;
-        var cosine = Math.abs(Math.cos(angle1));
-        var sine = Math.abs(Math.sin(angle1));
+        var angle5 = stage.angle;
+        var cosine = Math.abs(Math.cos(angle5));
+        var sine = Math.abs(Math.sin(angle5));
         var halfWidth = Math.ceil((width * cosine + height * sine) / (2 * pitch));
         var halfHeight = Math.ceil((width * sine + height * cosine) / (2 * pitch));
         __PS_MV_REG = [];
         return { width : 2 * halfWidth, height : 2 * halfHeight };
     } else {
-        var ratio2 = stage.ratio;
+        var ratio6 = stage.ratio;
         __PS_MV_REG = [];
-        return { width : Math.max(1, Math.floor(width * ratio2 + 0.5)), height : Math.max(1, Math.floor(height * ratio2 + 0.5)) };
+        return { width : Math.max(1, Math.floor(width * ratio6 + 0.5)), height : Math.max(1, Math.floor(height * ratio6 + 0.5)) };
     };
 };
 
@@ -252,10 +346,10 @@ function buildGeometry() {
 };
 function buildCells(divisions, shatter) {
     var cellSize = 2 / divisions;
-    var jitter3 = shatter.jitter;
-    var spin4 = shatter.spin;
-    var spinRange5 = shatter.spinRange;
-    var twistRange6 = shatter.twistRange;
+    var jitter7 = shatter.jitter;
+    var spin8 = shatter.spin;
+    var spinRange9 = shatter.spinRange;
+    var twistRange10 = shatter.twistRange;
     var cells = [];
     for (var x = 0; x < divisions; x += 1) {
         for (var y = 0; y < divisions; y += 1) {
@@ -263,12 +357,12 @@ function buildCells(divisions, shatter) {
                 var index = cells.length;
                 var center = [-1 + cellSize * (x + 0.5), -1 + cellSize * (y + 0.5), -1 + cellSize * (z + 0.5)];
                 var phase = hashRandom(index * 13 + 3);
-                var direction = normalize([center[0] * 2.0 + (hashRandom(index * 7 + 1) - 0.5) * jitter3, center[1] * 2.0 + (hashRandom(index * 7 + 2) - 0.5) * jitter3, center[2] * 2.0 + (hashRandom(index * 7 + 3) - 0.5) * jitter3]);
+                var direction = normalize([center[0] * 2.0 + (hashRandom(index * 7 + 1) - 0.5) * jitter7, center[1] * 2.0 + (hashRandom(index * 7 + 2) - 0.5) * jitter7, center[2] * 2.0 + (hashRandom(index * 7 + 3) - 0.5) * jitter7]);
                 cells.push({ center : center,
                              direction : direction,
                              phase : phase,
-                             spin : spin4 + hashRandom(index * 5 + 1) * spinRange5,
-                             twist : (hashRandom(index * 5 + 2) - 0.5) * twistRange6
+                             spin : spin8 + hashRandom(index * 5 + 1) * spinRange9,
+                             twist : (hashRandom(index * 5 + 2) - 0.5) * twistRange10
                            });
             };
         };
@@ -276,12 +370,15 @@ function buildCells(divisions, shatter) {
     __PS_MV_REG = [];
     return cells;
 };
-function autoRotation(seconds, rotation) {
-    var sway = Math.sin((seconds / rotation.swayPeriod) * 6.2831855);
-    var yaw = rotation.baseYaw + rotation.swayYaw * sway;
-    var tilt = rotation.baseTilt + rotation.swayTilt * sway;
+function rotationQuaternion(seconds, rotation) {
+    var base = quaternionMultiply(quaternionMultiply(axisAngleQuaternion([0, 1, 0], rotation.baseYaw), axisAngleQuaternion([1, 0, 0], rotation.baseTilt)), axisAngleQuaternion([0, 0, 1], rotation.baseRoll));
+    var spin11 = axisAngleQuaternion([0, 1, 0], seconds * rotation.spin);
     __PS_MV_REG = [];
-    return quaternionMatrix(quaternionMultiply(quaternionMultiply(axisAngleQuaternion([0, 1, 0], yaw), axisAngleQuaternion([1, 0, 0], tilt)), axisAngleQuaternion([0, 0, 1], rotation.baseRoll)));
+    return quaternionMultiply(spin11, base);
+};
+function autoRotation(seconds, rotation) {
+    __PS_MV_REG = [];
+    return quaternionMatrix(rotationQuaternion(seconds, rotation));
 };
 function cellDepth(center, divisions) {
     var extent = Math.max(Math.abs(center[0]), Math.abs(center[1]), Math.abs(center[2]));
@@ -290,13 +387,13 @@ function cellDepth(center, divisions) {
     return clamp(1 - extent / reach, 0, 1);
 };
 function cellOnsetBlend(cell, divisions, erosion) {
-    var center7 = cell.center;
-    var jitter8 = erosion.jitter;
-    var depth = cellDepth(center7, divisions);
-    var grain = valueNoise(center7[0] * 1.7 + 3.1, center7[1] * 1.7 + 5.7, center7[2] * 1.7 + 1.3);
-    var phase9 = cell.phase;
+    var center12 = cell.center;
+    var jitter13 = erosion.jitter;
+    var depth = cellDepth(center12, divisions);
+    var grain = valueNoise(center12[0] * 1.7 + 3.1, center12[1] * 1.7 + 5.7, center12[2] * 1.7 + 1.3);
+    var phase14 = cell.phase;
     __PS_MV_REG = [];
-    return (1 - jitter8) * depth + jitter8 * (0.75 * grain + 0.25 * phase9);
+    return (1 - jitter13) * depth + jitter13 * (0.75 * grain + 0.25 * phase14);
 };
 function cellOnsetScale(cells, divisions, erosion) {
     var maxBlend = 0;
@@ -315,39 +412,39 @@ function cellDecay(onset, erode, duration) {
     return clamp((erode - onset) / duration, 0, 1);
 };
 function sceneParameters(progress, scene, onsetScale) {
-    var morph10 = scene.morph;
-    var erosion11 = scene.erosion;
-    var lines = smoothStep(morph10.linesStart, morph10.linesEnd, progress);
-    var spread = smoothStep(morph10.spreadStart, morph10.spreadEnd, progress);
-    var erode = smoothStep(erosion11.start, erosion11.end, progress);
+    var morph15 = scene.morph;
+    var erosion16 = scene.erosion;
+    var lines = smoothStep(morph15.linesStart, morph15.linesEnd, progress);
+    var spread = smoothStep(morph15.spreadStart, morph15.spreadEnd, progress);
+    var erode = smoothStep(erosion16.start, erosion16.end, progress);
     __PS_MV_REG = [];
     return { lines : lines,
              spread : spread,
-             scale : (1 / scene.divisions) * (1 - morph10.shrink * lines),
-             pushFactor : morph10.push * spread,
-             drift : morph10.drift * spread * spread,
+             scale : (1 / scene.divisions) * (1 - morph15.shrink * lines),
+             pushFactor : morph15.push * spread,
+             drift : morph15.drift * spread * spread,
              erode : erode,
-             erosion : erosion11,
+             erosion : erosion16,
              divisions : scene.divisions,
              onsetScale : onsetScale
            };
 };
 function cellModel(cell, group, parameters) {
     var amount = parameters.spread;
-    var erosion12 = parameters.erosion;
-    var pushFactor13 = parameters.pushFactor;
-    var drift14 = parameters.drift;
-    var onset = cellOnset(cell, parameters.divisions, erosion12, parameters.onsetScale);
-    var decay = cellDecay(onset, parameters.erode, erosion12.duration);
+    var erosion17 = parameters.erosion;
+    var pushFactor18 = parameters.pushFactor;
+    var drift19 = parameters.drift;
+    var onset = cellOnset(cell, parameters.divisions, erosion17, parameters.onsetScale);
+    var decay = cellDecay(onset, parameters.erode, erosion17.duration);
     var release = smoothStep(0, 1, decay);
-    var center15 = cell.center;
-    var direction16 = cell.direction;
-    var push = drift14 + erosion12.release * release;
-    var position = translation(center15[0] * (1 + pushFactor13) + direction16[0] * push, center15[1] * (1 + pushFactor13) + direction16[1] * push, center15[2] * (1 + pushFactor13) + direction16[2] * push);
-    var spin17 = multiply(rotationY(cell.twist * amount), rotationX(cell.spin * amount + erosion12.spin * release));
-    var scale18 = parameters.scale * (1 - erosion12.shrink * release);
+    var center20 = cell.center;
+    var direction21 = cell.direction;
+    var push = drift19 + erosion17.release * release;
+    var position = translation(center20[0] * (1 + pushFactor18) + direction21[0] * push, center20[1] * (1 + pushFactor18) + direction21[1] * push, center20[2] * (1 + pushFactor18) + direction21[2] * push);
+    var spin22 = multiply(rotationY(cell.twist * amount), rotationX(cell.spin * amount + erosion17.spin * release));
+    var scale23 = parameters.scale * (1 - erosion17.shrink * release);
     __PS_MV_REG = [];
-    return multiply(group, multiply(position, multiply(spin17, scaling(scale18))));
+    return multiply(group, multiply(position, multiply(spin22, scaling(scale23))));
 };
 function cellModels(cells, group, parameters) {
     var models = [];
@@ -357,71 +454,71 @@ function cellModels(cells, group, parameters) {
     __PS_MV_REG = [];
     return models;
 };
-function sceneDescription(seconds, progress, width, height, world) {
-    var scene19 = world.scene;
-    var onsetScale = cellOnsetScale(world.cells, scene19.divisions, scene19.erosion);
-    var parameters = sceneParameters(progress, scene19, onsetScale);
-    var spread20 = parameters.spread;
+function sceneDescription(seconds, progress, width, height, world, drag) {
+    var scene24 = world.scene;
+    var onsetScale = cellOnsetScale(world.cells, scene24.divisions, scene24.erosion);
+    var parameters = sceneParameters(progress, scene24, onsetScale);
+    var spread25 = parameters.spread;
     var aspect = width / height;
-    var baseDistance21 = aspect < 1 ? scene19.baseDistance / aspect : scene19.baseDistance;
-    var distance = baseDistance21 * (1 + scene19.cameraSpread * spread20);
-    var projection = perspective(scene19.fov, aspect, 0.1, 100);
+    var baseDistance26 = aspect < 1 ? scene24.baseDistance / aspect : scene24.baseDistance;
+    var distance = baseDistance26 * (1 + scene24.cameraSpread * spread25);
+    var projection = perspective(scene24.fov, aspect, 0.1, 100);
     var view = lookAt([0, 0, distance], [0, 0, 0], [0, 1, 0]);
-    var group = autoRotation(seconds, scene19.rotation);
-    var solid = progress < scene19.solidBelow;
+    var group = quaternionMatrix(quaternionMultiply(drag ? drag : [0, 0, 0, 1], rotationQuaternion(seconds, scene24.rotation)));
+    var solid = progress < scene24.solidBelow;
     var models = solid ? [group] : cellModels(world.cells, group, parameters);
     __PS_MV_REG = [];
     return { viewProjection : multiply(projection, view), models : models };
 };
 
 function halftonePasses(settings) {
-    var post22 = settings.post;
-    var erosion23 = settings.scene.erosion;
-    var angle = post22.gridAngle * (3.1415927 / 180);
+    var post27 = settings.post;
+    var erosion28 = settings.scene.erosion;
+    var angle = post27.gridAngle * (3.1415927 / 180);
     __PS_MV_REG = [];
     return [{ fragment : TONEFRAGMENTSOURCE,
               stage : ratioStage(1),
               mipmaps : null,
               uniforms : { 'uDirection' : [1, 0],
                            'uLevels' : 1,
-                           'uBlurRadius' : post22.blurRadius,
-                           'uBlack' : post22.black,
-                           'uWhite' : post22.white
+                           'uBlurRadius' : post27.blurRadius,
+                           'uBlack' : post27.black,
+                           'uWhite' : post27.white
                          }
             }, { fragment : TONEFRAGMENTSOURCE,
                  stage : ratioStage(1),
                  mipmaps : null,
                  uniforms : { 'uDirection' : [0, 1],
                               'uLevels' : 0,
-                              'uBlurRadius' : post22.blurRadius
+                              'uBlurRadius' : post27.blurRadius
                             }
                }, { fragment : CELLFRAGMENTSOURCE,
                     stage : gridStage(angle),
                     mipmaps : null,
-                    uniforms : { 'uGridAngle' : post22.gridAngle,
-                                 'uPopRange' : [erosion23.start, erosion23.end],
-                                 'uPopJitter' : post22.popJitter,
-                                 'uPopReach' : post22.popReach,
-                                 'uPopSteps' : post22.popSteps,
-                                 'uPopGroup' : post22.popGroup,
-                                 'uPopBlob' : post22.popBlob,
-                                 'uPopNoiseScale' : post22.popNoiseScale
+                    uniforms : { 'uGridAngle' : post27.gridAngle,
+                                 'uPopRange' : [erosion28.start, erosion28.end],
+                                 'uPopJitter' : post27.popJitter,
+                                 'uPopReach' : post27.popReach,
+                                 'uPopSteps' : post27.popSteps,
+                                 'uPopGroup' : post27.popGroup,
+                                 'uPopBlob' : post27.popBlob,
+                                 'uPopNoiseScale' : post27.popNoiseScale
                                }
                   }, { fragment : HALFTONEFRAGMENTSOURCE,
                        stage : ratioStage(1),
                        mipmaps : null,
-                       uniforms : { 'uGridAngle' : post22.gridAngle,
-                                    'uPaper' : post22.paper,
-                                    'uInk' : post22.ink
+                       uniforms : { 'uGridAngle' : post27.gridAngle,
+                                    'uPaper' : post27.paper,
+                                    'uInk' : post27.ink
                                   }
                      }, { fragment : GRAINFRAGMENTSOURCE,
                           stage : ratioStage(1),
                           mipmaps : null,
-                          uniforms : { 'uRagged' : post22.ragged,
-                                       'uDust' : post22.dust,
-                                       'uDropout' : post22.dropout,
-                                       'uPaper' : post22.paper,
-                                       'uInk' : post22.ink
+                          uniforms : { 'uRagged' : post27.ragged,
+                                       'uDust' : post27.dust,
+                                       'uDropout' : post27.dropout,
+                                       'uPaper' : post27.paper,
+                                       'uInk' : post27.ink
                                      }
                         }];
 };
@@ -459,13 +556,13 @@ function makeBuffer(gl, target, data) {
 function makeMesh(gl, geometry) {
     var arrayBuffer = gl['ARRAY_BUFFER'];
     var elementArrayBuffer = gl['ELEMENT_ARRAY_BUFFER'];
-    var indices24 = geometry.indices;
+    var indices29 = geometry.indices;
     __PS_MV_REG = [];
     return { position : makeBuffer(gl, arrayBuffer, new Float32Array(geometry.positions)),
              normal : makeBuffer(gl, arrayBuffer, new Float32Array(geometry.normals)),
              color : makeBuffer(gl, arrayBuffer, new Float32Array(geometry.colors)),
-             index : makeBuffer(gl, elementArrayBuffer, new Uint16Array(indices24)),
-             count : indices24.length
+             index : makeBuffer(gl, elementArrayBuffer, new Uint16Array(indices29)),
+             count : indices29.length
            };
 };
 function bindAttribute(gl, program, buffer, name, size) {
@@ -488,12 +585,12 @@ function makeQuad(gl) {
     return { position : makeBuffer(gl, gl['ARRAY_BUFFER'], new Float32Array([-1, -1, 3, -1, -1, 3])) };
 };
 function makeSceneProgram(gl, settings) {
-    var scene25 = settings.scene;
+    var scene30 = settings.scene;
     var program = makeProgram(gl, SCENEVERTEXSOURCE, SCENEFRAGMENTSOURCE);
     gl.useProgram(program);
-    gl.uniform3fv(gl.getUniformLocation(program, 'uLightDirection'), new Float32Array(scene25.light));
-    gl.uniform1f(gl.getUniformLocation(program, 'uAmbient'), scene25.ambient);
-    gl.uniform1f(gl.getUniformLocation(program, 'uDiffuse'), scene25.diffuse);
+    gl.uniform3fv(gl.getUniformLocation(program, 'uLightDirection'), new Float32Array(scene30.light));
+    gl.uniform1f(gl.getUniformLocation(program, 'uAmbient'), scene30.ambient);
+    gl.uniform1f(gl.getUniformLocation(program, 'uDiffuse'), scene30.diffuse);
     __PS_MV_REG = [];
     return { program : program,
              viewProjection : gl.getUniformLocation(program, 'uViewProjection'),
@@ -577,7 +674,7 @@ function makeSceneTarget(gl, width, height, samples) {
                  height : height
                };
     } else {
-        var resolve26 = makeTarget(gl, width, height, null, null);
+        var resolve31 = makeTarget(gl, width, height, null, null);
         var framebuffer = gl.createFramebuffer();
         var color = gl.createRenderbuffer();
         var depth = gl.createRenderbuffer();
@@ -603,7 +700,7 @@ function makeSceneTarget(gl, width, height, samples) {
         return { framebuffer : framebuffer,
                  color : color,
                  depth : depth,
-                 resolve : resolve26,
+                 resolve : resolve31,
                  samples : samples,
                  width : width,
                  height : height
@@ -618,11 +715,11 @@ function resizeSceneTarget(gl, scene, width, height) {
             var renderbufferTarget = gl['RENDERBUFFER'];
             var rgba8 = gl['RGBA8'];
             var depthComponent = gl['DEPTH_COMPONENT16'];
-            var samples27 = scene.samples;
+            var samples32 = scene.samples;
             gl.bindRenderbuffer(renderbufferTarget, scene.color);
-            gl.renderbufferStorageMultisample(renderbufferTarget, samples27, rgba8, width, height);
+            gl.renderbufferStorageMultisample(renderbufferTarget, samples32, rgba8, width, height);
             gl.bindRenderbuffer(renderbufferTarget, scene.depth);
-            gl.renderbufferStorageMultisample(renderbufferTarget, samples27, depthComponent, width, height);
+            gl.renderbufferStorageMultisample(renderbufferTarget, samples32, depthComponent, width, height);
             resizeTarget(gl, scene.resolve, width, height);
         };
         scene.width = width;
@@ -639,13 +736,13 @@ function bindSceneTarget(gl, scene) {
     return gl.viewport(0, 0, scene.width, scene.height);
 };
 function resolveSceneTarget(gl, scene) {
-    var resolve28 = scene.resolve;
+    var resolve33 = scene.resolve;
     if (scene.samples > 1) {
         gl.bindFramebuffer(gl['READ_FRAMEBUFFER'], scene.framebuffer);
-        gl.bindFramebuffer(gl['DRAW_FRAMEBUFFER'], resolve28.framebuffer);
-        gl.blitFramebuffer(0, 0, scene.width, scene.height, 0, 0, resolve28.width, resolve28.height, gl['COLOR_BUFFER_BIT'], gl['NEAREST']);
+        gl.bindFramebuffer(gl['DRAW_FRAMEBUFFER'], resolve33.framebuffer);
+        gl.blitFramebuffer(0, 0, scene.width, scene.height, 0, 0, resolve33.width, resolve33.height, gl['COLOR_BUFFER_BIT'], gl['NEAREST']);
     };
-    return resolve28;
+    return resolve33;
 };
 function generateMipmaps(gl, target) {
     var textureTarget = gl['TEXTURE_2D'];
@@ -663,9 +760,9 @@ function uniformTable(gl, program) {
     var types = [];
     for (var index = 0; index < count; index += 1) {
         var info = gl.getActiveUniform(program, index);
-        var name29 = info.name;
-        if (name29.indexOf('[') < 0) {
-            names.push(name29);
+        var name34 = info.name;
+        if (name34.indexOf('[') < 0) {
+            names.push(name34);
             types.push(info.type);
         };
     };
@@ -702,23 +799,23 @@ function describeUniform(gl, program, table, name, value) {
                           } : null;
 };
 function setUniform(gl, uniform) {
-    var location29 = uniform.location;
-    var type30 = uniform.type;
-    var value31 = uniform.value;
-    if (type30 === gl['FLOAT']) {
-        return gl.uniform1f(location29, value31);
-    } else if (type30 === gl['FLOAT_VEC2']) {
-        return gl.uniform2fv(location29, value31);
-    } else if (type30 === gl['FLOAT_VEC3']) {
-        return gl.uniform3fv(location29, value31);
-    } else if (type30 === gl['FLOAT_VEC4']) {
-        return gl.uniform4fv(location29, value31);
-    } else if (type30 === gl['INT']) {
-        return gl.uniform1i(location29, value31);
-    } else if (type30 === gl['BOOL']) {
-        return gl.uniform1i(location29, value31);
-    } else if (type30 === gl['SAMPLER_2D']) {
-        return gl.uniform1i(location29, value31);
+    var location34 = uniform.location;
+    var type35 = uniform.type;
+    var value36 = uniform.value;
+    if (type35 === gl['FLOAT']) {
+        return gl.uniform1f(location34, value36);
+    } else if (type35 === gl['FLOAT_VEC2']) {
+        return gl.uniform2fv(location34, value36);
+    } else if (type35 === gl['FLOAT_VEC3']) {
+        return gl.uniform3fv(location34, value36);
+    } else if (type35 === gl['FLOAT_VEC4']) {
+        return gl.uniform4fv(location34, value36);
+    } else if (type35 === gl['INT']) {
+        return gl.uniform1i(location34, value36);
+    } else if (type35 === gl['BOOL']) {
+        return gl.uniform1i(location34, value36);
+    } else if (type35 === gl['SAMPLER_2D']) {
+        return gl.uniform1i(location34, value36);
     };
 };
 function makePass(gl, descriptor) {
@@ -824,13 +921,13 @@ function drawPass(gl, pass, quad, input) {
     return gl.drawArrays(gl['TRIANGLES'], 0, 3);
 };
 function runPipeline(gl, pipeline, quad, source, canvas, frame) {
-    var passes32 = pipeline.passes;
+    var passes37 = pipeline.passes;
     var pitch = pitchFor(frame.width, pipeline.cellCount);
     var input = source;
     var previous = null;
-    for (var index = 0; index < passes32.length; index += 1) {
-        var pass = passes32[index];
-        if (index === passes32.length - 1) {
+    for (var index = 0; index < passes37.length; index += 1) {
+        var pass = passes37[index];
+        if (index === passes37.length - 1) {
             gl.useProgram(pass.program);
             bindScreen(gl, canvas);
             applyUniforms(gl, pass, frame, canvas.width, canvas.height, input, pitch);
@@ -850,7 +947,7 @@ function runPipeline(gl, pipeline, quad, source, canvas, frame) {
         if (previous) {
             releaseTarget(pipeline, previous.stage, previous.mipmaps, previous.target);
         };
-        if (index !== passes32.length - 1) {
+        if (index !== passes37.length - 1) {
             previous = { stage : pass.stage,
                       mipmaps : pass.mipmaps,
                       target : input
@@ -914,11 +1011,11 @@ function makeCanvasSizeReader(canvas) {
     return { read : read, measure : measure };
 };
 function makeWorld(settings) {
-    var scene33 = settings.scene;
+    var scene38 = settings.scene;
     __PS_MV_REG = [];
-    return { scene : scene33,
+    return { scene : scene38,
              geometry : buildGeometry(),
-             cells : buildCells(scene33.divisions, scene33.shatter)
+             cells : buildCells(scene38.divisions, scene38.shatter)
            };
 };
 function createRenderer(gl, canvas, world, settings, samples) {
@@ -933,47 +1030,53 @@ function createRenderer(gl, canvas, world, settings, samples) {
            };
 };
 function resizeRenderer(renderer, size) {
-    var gl34 = renderer.gl;
-    var canvas35 = renderer.canvas;
-    if (canvas35.width !== size.width) {
-        canvas35.width = size.width;
+    var gl39 = renderer.gl;
+    var canvas40 = renderer.canvas;
+    if (canvas40.width !== size.width) {
+        canvas40.width = size.width;
     };
-    if (canvas35.height !== size.height) {
-        canvas35.height = size.height;
+    if (canvas40.height !== size.height) {
+        canvas40.height = size.height;
     };
     __PS_MV_REG = [];
-    return resizeSceneTarget(gl34, renderer.sceneTarget, size.width, size.height);
+    return resizeSceneTarget(gl39, renderer.sceneTarget, size.width, size.height);
 };
 function drawScene(renderer, frame) {
-    var gl36 = renderer.gl;
-    var sceneProgram37 = renderer.sceneProgram;
-    var models38 = frame.models;
-    bindSceneTarget(gl36, renderer.sceneTarget);
-    gl36.enable(gl36['DEPTH_TEST']);
-    gl36.enable(gl36['CULL_FACE']);
-    gl36.disable(gl36['BLEND']);
-    gl36.clear(gl36['COLOR_BUFFER_BIT'] + gl36['DEPTH_BUFFER_BIT']);
-    gl36.useProgram(sceneProgram37.program);
-    gl36.uniformMatrix4fv(sceneProgram37.viewProjection, false, frame.viewProjection);
-    bindMesh(gl36, sceneProgram37.program, renderer.mesh);
-    for (var index = 0; index < models38.length; index += 1) {
-        gl36.uniformMatrix4fv(sceneProgram37.model, false, models38[index]);
-        gl36.drawElements(gl36['TRIANGLES'], renderer.mesh.count, gl36['UNSIGNED_SHORT'], 0);
+    var gl41 = renderer.gl;
+    var sceneProgram42 = renderer.sceneProgram;
+    var models43 = frame.models;
+    bindSceneTarget(gl41, renderer.sceneTarget);
+    gl41.enable(gl41['DEPTH_TEST']);
+    gl41.enable(gl41['CULL_FACE']);
+    gl41.disable(gl41['BLEND']);
+    gl41.clear(gl41['COLOR_BUFFER_BIT'] + gl41['DEPTH_BUFFER_BIT']);
+    gl41.useProgram(sceneProgram42.program);
+    gl41.uniformMatrix4fv(sceneProgram42.viewProjection, false, frame.viewProjection);
+    bindMesh(gl41, sceneProgram42.program, renderer.mesh);
+    for (var index = 0; index < models43.length; index += 1) {
+        gl41.uniformMatrix4fv(sceneProgram42.model, false, models43[index]);
+        gl41.drawElements(gl41['TRIANGLES'], renderer.mesh.count, gl41['UNSIGNED_SHORT'], 0);
     };
 };
 function renderFrame(renderer, frame) {
-    var gl39 = renderer.gl;
+    var gl44 = renderer.gl;
     drawScene(renderer, frame);
     __PS_MV_REG = [];
-    return runPipeline(gl39, renderer.pipeline, renderer.quad, resolveSceneTarget(gl39, renderer.sceneTarget), renderer.canvas, frame);
+    return runPipeline(gl44, renderer.pipeline, renderer.quad, resolveSceneTarget(gl44, renderer.sceneTarget), renderer.canvas, frame);
 };
+var DRAGSLERPRATE = 15;
+var DRAGDECAYRATE = 5;
+var DRAGMAXSPEED = 8;
+var DRAGCOASTTHRESHOLD = 0.12;
+var DRAGIDLESECONDS = 0.12;
 function makeMotionQuery() {
     return window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
 };
 function makeSession(canvas, gl, samples, settings, progressSource, sizeSource) {
-    var now40 = performance.now();
+    var now45 = performance.now();
     var motionQuery = makeMotionQuery();
     var reducedMotion = motionQuery && motionQuery.matches ? true : false;
+    var dragHint = document.getElementById('drag-hint');
     __PS_MV_REG = [];
     return { canvas : canvas,
              gl : gl,
@@ -983,14 +1086,25 @@ function makeSession(canvas, gl, samples, settings, progressSource, sizeSource) 
              sizeSource : sizeSource,
              world : makeWorld(settings),
              renderer : null,
-             started : now40,
              progress : progressSource.read(),
              velocity : 0,
-             last : now40,
+             last : now45,
+             spinSeconds : 0,
+             dragRotation : [0, 0, 0, 1],
+             dragTarget : [0, 0, 0, 1],
+             dragVelocity : [0, 0, 0],
+             coasting : false,
+             dragging : false,
+             dragPointerId : null,
+             dragPointerType : null,
+             dragOrigin : null,
+             dragVector : null,
+             dragLastTime : now45,
              animation : null,
              resizeObserver : null,
              motionQuery : motionQuery,
              reducedMotion : reducedMotion,
+             dragHint : dragHint,
              running : true
            };
 };
@@ -1000,23 +1114,171 @@ function stopLoop(session) {
         return session.animation = null;
     };
 };
+function dragProgress(session) {
+    return session.progressSource.read();
+};
+function dragEnabledP(session) {
+    __PS_MV_REG = [];
+    return dragProgress(session) < session.settings.scene.morph.spreadStart;
+};
+function pointerVector(canvas, event) {
+    var rect = canvas.getBoundingClientRect();
+    var width46 = rect.width > 0 ? rect.width : 1;
+    var height47 = rect.height > 0 ? rect.height : 1;
+    var x = ((event.clientX - rect.left) / width46) * 2 - 1;
+    var y = 1 - ((event.clientY - rect.top) / height47) * 2;
+    __PS_MV_REG = [];
+    return arcballVector(x, y);
+};
+function stopCoast(session) {
+    session.coasting = false;
+    return session.dragVelocity = [0, 0, 0];
+};
+function endDrag(session) {
+    var canvas48 = session.canvas;
+    var pointerId = session.dragPointerId;
+    if (canvas48 && pointerId != null && canvas48.releasePointerCapture) {
+        if (canvas48.hasPointerCapture && canvas48.hasPointerCapture(pointerId)) {
+            try {
+                canvas48.releasePointerCapture(pointerId);
+            } catch (condition) {
+            };
+        };
+    };
+    session.dragging = false;
+    session.dragPointerId = null;
+    session.dragPointerType = null;
+    session.dragOrigin = null;
+    session.dragVector = null;
+    return canvas48 && canvas48.classList ? canvas48.classList.remove('is-dragging') : null;
+};
+function setDragHintHidden(session, hidden) {
+    var hint = session.dragHint;
+    return hint ? (hint.hidden = hidden) : null;
+};
+function beginPointer(session, event) {
+    var canvas49 = session.canvas;
+    if ((event.pointerType !== 'mouse' || event.button === 0) && session.dragPointerId == null && dragEnabledP(session)) {
+        session.dragPointerId = event.pointerId;
+        session.dragPointerType = event.pointerType;
+        session.dragOrigin = [event.clientX, event.clientY];
+        session.dragVector = pointerVector(canvas49, event);
+        stopCoast(session);
+        __PS_MV_REG = [];
+        return session.dragging = false;
+    };
+};
+function movePointer(session, event) {
+    var canvas50 = session.canvas;
+    if (session.dragPointerId != null && event.pointerId === session.dragPointerId) {
+        if (!dragEnabledP(session)) {
+            endDrag(session);
+            __PS_MV_REG = [];
+            return stopCoast(session);
+        } else {
+            var origin = session.dragOrigin;
+            var dx = event.clientX - origin[0];
+            var dy = event.clientY - origin[1];
+            var distance = Math.hypot(dx, dy);
+            var mouse = session.dragPointerType === 'mouse';
+            if (session.dragging || (mouse ? distance >= 2 : Math.abs(dx) > Math.abs(dy) && distance >= 8)) {
+                var next = pointerVector(canvas50, event);
+                var now51 = performance.now();
+                if (!session.dragging) {
+                    session.dragging = true;
+                    session.dragVector = next;
+                    stopCoast(session);
+                    session.dragLastTime = now51;
+                    setDragHintHidden(session, true);
+                    if (canvas50.classList) {
+                        canvas50.classList.add('is-dragging');
+                    };
+                    if (canvas50.setPointerCapture) {
+                        try {
+                            canvas50.setPointerCapture(event.pointerId);
+                        } catch (condition) {
+                        };
+                    };
+                } else {
+                    var previous = session.dragVector;
+                    var delta = arcballDelta(previous, next);
+                    var dt = Math.max(0.001, (now51 - session.dragLastTime) / 1000);
+                    session.dragTarget = quaternionNormalize(quaternionMultiply(delta, session.dragTarget));
+                    session.dragVector = next;
+                    session.dragLastTime = now51;
+                    if (session.reducedMotion) {
+                        session.dragRotation = session.dragTarget;
+                        stopCoast(session);
+                    } else {
+                        var sample = angularVelocity(delta, dt, DRAGMAXSPEED);
+                        session.dragVelocity = blendVelocity(session.dragVelocity, sample, 0.5);
+                    };
+                };
+                if (session.reducedMotion && session.renderer) {
+                    renderStaticFrame(session);
+                };
+                __PS_MV_REG = [];
+                return event.preventDefault();
+            };
+        };
+    };
+};
+function releasePointer(session, event) {
+    if (session.dragPointerId != null && event.pointerId === session.dragPointerId) {
+        if (session.reducedMotion) {
+            endDrag(session);
+            __PS_MV_REG = [];
+            return stopCoast(session);
+        } else {
+            var speed = vectorLength(session.dragVelocity);
+            endDrag(session);
+            __PS_MV_REG = [];
+            return speed >= DRAGCOASTTHRESHOLD ? (session.coasting = true) : stopCoast(session);
+        };
+    };
+};
+function watchDrag(session) {
+    var canvas52 = session.canvas;
+    canvas52.addEventListener('pointerdown', function (event) {
+        __PS_MV_REG = [];
+        return beginPointer(session, event);
+    });
+    canvas52.addEventListener('pointermove', function (event) {
+        __PS_MV_REG = [];
+        return movePointer(session, event);
+    });
+    canvas52.addEventListener('pointerup', function (event) {
+        __PS_MV_REG = [];
+        return releasePointer(session, event);
+    });
+    return canvas52.addEventListener('pointercancel', function (event) {
+        __PS_MV_REG = [];
+        return releasePointer(session, event);
+    });
+};
+function watchDragHint(session) {
+    return window.addEventListener('scroll', function () {
+        __PS_MV_REG = [];
+        return setDragHintHidden(session, true);
+    });
+};
 function renderStaticFrame(session) {
-    var renderer41 = session.renderer;
-    if (renderer41) {
-        var sizeSource42 = session.sizeSource;
-        var size = sizeSource42.read();
-        var canvas43 = session.canvas;
-        resizeRenderer(renderer41, size);
-        var progressSource44 = session.progressSource;
-        var progress = progressSource44.read();
-        var width45 = canvas43.width;
-        var height46 = canvas43.height;
-        var description = sceneDescription(0, progress, width45, height46, session.world);
+    var renderer53 = session.renderer;
+    if (renderer53) {
+        var sizeSource54 = session.sizeSource;
+        var size = sizeSource54.read();
+        var canvas55 = session.canvas;
+        resizeRenderer(renderer53, size);
+        var progressSource56 = session.progressSource;
+        var progress = progressSource56.read();
+        var width57 = canvas55.width;
+        var height58 = canvas55.height;
+        var description = sceneDescription(0, progress, width57, height58, session.world, session.dragRotation);
         session.progress = progress;
         session.velocity = 0;
         __PS_MV_REG = [];
-        return renderFrame(renderer41, { width : width45,
-                                         height : height46,
+        return renderFrame(renderer53, { width : width57,
+                                         height : height58,
                                          time : 0,
                                          progress : progress,
                                          velocity : 0,
@@ -1042,25 +1304,60 @@ function showStaticFrame(session) {
         return !done ? (session.animation = animation) : null;
     };
 };
+function stepDrag(session, dt, now) {
+    if (session.dragging && now - session.dragLastTime > 1000 * DRAGIDLESECONDS) {
+        session.dragVelocity = [0, 0, 0];
+    };
+    if (session.dragging) {
+        session.dragVelocity = decayVelocity(session.dragVelocity, dt, DRAGDECAYRATE);
+    };
+    if (session.coasting) {
+        var speed = vectorLength(session.dragVelocity);
+        if (speed < DRAGCOASTTHRESHOLD) {
+            stopCoast(session);
+        } else {
+            var axis = normalize(session.dragVelocity);
+            var delta = axisAngleQuaternion(axis, speed * dt);
+            session.dragTarget = quaternionNormalize(quaternionMultiply(delta, session.dragTarget));
+            session.dragVelocity = decayVelocity(session.dragVelocity, dt, DRAGDECAYRATE);
+            if (vectorLength(session.dragVelocity) < DRAGCOASTTHRESHOLD) {
+                stopCoast(session);
+            };
+        };
+    };
+    var rotation = session.dragRotation;
+    var target = session.dragTarget;
+    var alpha = 1 - Math.exp(-DRAGSLERPRATE * dt);
+    __PS_MV_REG = [];
+    return Math.abs(quaternionDot(rotation, target)) > 0.999999 ? (session.dragRotation = target) : (session.dragRotation = quaternionSlerp(rotation, target, alpha));
+};
 function startLoop(session) {
     var frame = function (now) {
         if (session.running) {
             session.animation = null;
             resizeRenderer(session.renderer, session.sizeSource.read());
-            var canvas47 = session.canvas;
+            var canvas59 = session.canvas;
             var dt = Math.max(0, Math.min(0.1, (now - session.last) / 1000));
             var rate = 1 - Math.exp(-6 * dt);
-            var seconds = (now - session.started) / 1000;
             var target = session.progressSource.read();
             var instant = (target - session.progress) / Math.max(dt, 0.0001);
+            if (session.dragging && !dragEnabledP(session)) {
+                endDrag(session);
+                stopCoast(session);
+            };
             session.last = now;
             session.progress += (target - session.progress) * rate;
             session.velocity += (instant - session.velocity) * rate;
-            var width48 = canvas47.width;
-            var height49 = canvas47.height;
-            var description = sceneDescription(seconds, session.progress, width48, height49, session.world);
-            renderFrame(session.renderer, { width : width48,
-                                            height : height49,
+            stepDrag(session, dt, now);
+            if (!(session.dragging || session.coasting)) {
+                session.spinSeconds += dt;
+            };
+            var width60 = canvas59.width;
+            var height61 = canvas59.height;
+            var seconds = session.spinSeconds;
+            var description = sceneDescription(seconds, session.progress, width60, height61, session.world, session.dragRotation);
+            renderFrame(session.renderer, { width : width60,
+                                            height : height61,
                                             time : seconds,
                                             progress : session.progress,
                                             velocity : session.velocity,
@@ -1075,14 +1372,14 @@ function startLoop(session) {
     return session.animation = requestAnimationFrame(frame);
 };
 function measureSession(session) {
-    var progressSource50 = session.progressSource;
-    var sizeSource51 = session.sizeSource;
-    if (progressSource50.measure) {
-        progressSource50.measure();
+    var progressSource62 = session.progressSource;
+    var sizeSource63 = session.sizeSource;
+    if (progressSource62.measure) {
+        progressSource62.measure();
     };
-    sizeSource51.measure();
+    sizeSource63.measure();
     if (session.renderer) {
-        resizeRenderer(session.renderer, sizeSource51.read());
+        resizeRenderer(session.renderer, sizeSource63.read());
     };
     __PS_MV_REG = [];
     return session.running && session.reducedMotion ? renderStaticFrame(session) : null;
@@ -1092,16 +1389,16 @@ function watchResize(session) {
         __PS_MV_REG = [];
         return measureSession(session);
     };
-    var canvas52 = session.canvas;
-    var element53 = session.progressSource.element;
+    var canvas64 = session.canvas;
+    var element65 = session.progressSource.element;
     var resizeObserver = window['ResizeObserver'];
     window.addEventListener('resize', measure);
     if (resizeObserver) {
         var observer = new resizeObserver(measure);
         session.resizeObserver = observer;
-        observer.observe(canvas52);
+        observer.observe(canvas64);
         __PS_MV_REG = [];
-        return element53 ? observer.observe(element53) : observer.observe(document.documentElement);
+        return element65 ? observer.observe(element65) : observer.observe(document.documentElement);
     };
 };
 function watchMotion(session) {
@@ -1110,6 +1407,9 @@ function watchMotion(session) {
         return query.addEventListener('change', function () {
             session.reducedMotion = query.matches ? true : false;
             if (session.reducedMotion) {
+                endDrag(session);
+                stopCoast(session);
+                session.dragRotation = session.dragTarget;
                 stopLoop(session);
                 __PS_MV_REG = [];
                 return session.running ? showStaticFrame(session) : null;
@@ -1124,6 +1424,8 @@ function watchMotion(session) {
     };
 };
 function pauseSession(session) {
+    endDrag(session);
+    stopCoast(session);
     session.running = null;
     __PS_MV_REG = [];
     return stopLoop(session);
@@ -1131,9 +1433,9 @@ function pauseSession(session) {
 function resumeSession(session) {
     if (!session.running) {
         session.renderer = createRenderer(session.gl, session.canvas, session.world, session.settings, session.samples);
-        var now54 = performance.now();
-        session.started = now54;
-        session.last = now54;
+        stopCoast(session);
+        var now66 = performance.now();
+        session.last = now66;
         session.running = true;
         __PS_MV_REG = [];
         return session.reducedMotion ? showStaticFrame(session) : startLoop(session);
@@ -1144,20 +1446,20 @@ function showFallback() {
     return fallback ? (fallback.hidden = false) : null;
 };
 function start() {
-    var _js56 = arguments.length;
-    for (var n55 = 0; n55 < _js56; n55 += 2) {
-        switch (arguments[n55]) {
+    var _js68 = arguments.length;
+    for (var n67 = 0; n67 < _js68; n67 += 2) {
+        switch (arguments[n67]) {
         case 'canvas-id':
-            canvasId = arguments[n55 + 1];
+            canvasId = arguments[n67 + 1];
             break;
         case 'progress-element':
-            progressElement = arguments[n55 + 1];
+            progressElement = arguments[n67 + 1];
             break;
         case 'settings':
-            settings = arguments[n55 + 1];
+            settings = arguments[n67 + 1];
             break;
         case 'read-progress':
-            readProgress = arguments[n55 + 1];
+            readProgress = arguments[n67 + 1];
         };
     };
     var canvasId = 'undefined' === typeof canvasId ? 'scene' : canvasId;
@@ -1178,6 +1480,7 @@ function start() {
         var session = makeSession(canvas, gl, samples, settings, progressSource, sizeSource);
         try {
             session.renderer = createRenderer(gl, canvas, session.world, settings, samples);
+            setDragHintHidden(session, false);
             gl.clearColor(0, 0, 0, 0);
             canvas.addEventListener('webglcontextlost', function (event) {
                 event.preventDefault();
@@ -1190,6 +1493,8 @@ function start() {
             });
             watchResize(session);
             watchMotion(session);
+            watchDrag(session);
+            watchDragHint(session);
             if (session.reducedMotion) {
                 showStaticFrame(session);
             } else {

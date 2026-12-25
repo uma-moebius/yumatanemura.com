@@ -49,7 +49,7 @@ check(
 );
 check(
   "elements are looked up only during setup",
-  page.counts.getElementById === 2,
+  page.counts.getElementById === 3,
 );
 check(
   "scene erosion uniforms are never applied",
@@ -71,6 +71,28 @@ check(
     ].every(
       (name) => stats.uniformCalls[name] === page.frameCount(),
     ),
+);
+check(
+  "pointer drag listeners are registered on the canvas",
+  ["pointerdown", "pointermove", "pointerup", "pointercancel"].every(
+    (type) => (page.canvasListeners[type] || []).length === 1,
+  ),
+);
+check("the drag hint is shown after startup", page.hint.hidden === false);
+page.dispatchWindow("scroll");
+check("scrolling hides the drag hint", page.hint.hidden === true);
+const html = fs.readFileSync(path.join(__dirname, "..", "public", "index.html"), "utf8");
+const css = fs.readFileSync(path.join(__dirname, "..", "public", "style.css"), "utf8");
+check(
+  "the drag hint starts hidden in markup",
+  /id="drag-hint"[^>]*\bhidden\b/.test(html) &&
+    html.includes("Drag to rotate"),
+);
+check(
+  "the drag hint has quiet fixed styling",
+  css.includes(".drag-hint") &&
+    css.includes("pointer-events: none") &&
+    css.includes("opacity: 0.45"),
 );
 check("nothing reported an error", page.errors.length === 0);
 

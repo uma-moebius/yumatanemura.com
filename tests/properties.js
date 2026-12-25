@@ -21,6 +21,14 @@ const {
   quaternionMultiply,
   multiply,
   normalize,
+  arcballVector,
+  arcballDelta,
+  quaternionDot,
+  quaternionSlerp,
+  quaternionAxisAngle,
+  angularVelocity,
+  blendVelocity,
+  decayVelocity,
   smoothStep,
   pitchFor,
   stageSize,
@@ -176,6 +184,137 @@ for (let i = 0; i < 16; ++i) {
 }
 check("quaternion composition matches matrix product", compositionError < 1e-5);
 
+const arcballCentre = arcballVector(0, 0);
+const arcballRim = arcballVector(1.3, 0);
+const arcballCorner = arcballVector(2, 2);
+check(
+  "arcball vectors stay unit length and clamp outside the sphere",
+  close(Math.hypot(...arcballCentre), 1, 1e-9) &&
+    close(arcballCentre[2], 1, 1e-9) &&
+    close(Math.hypot(...arcballRim), 1, 1e-9) &&
+    close(arcballRim[2], 0, 1e-9) &&
+    close(arcballCorner[0], Math.SQRT1_2, 1e-9) &&
+    close(arcballCorner[1], Math.SQRT1_2, 1e-9) &&
+    close(arcballCorner[2], 0, 1e-9),
+);
+const sameArcball = arcballDelta([1, 0, 0], [1, 0, 0]);
+check(
+  "arcball delta of the same vector is identity",
+  close(sameArcball[0], 0, 1e-9) &&
+    close(sameArcball[1], 0, 1e-9) &&
+    close(sameArcball[2], 0, 1e-9) &&
+    close(sameArcball[3], 1, 1e-9),
+);
+const quarterTurn = arcballDelta([1, 0, 0], [0, 1, 0]);
+const quarterMatrix = quaternionMatrix(quarterTurn);
+check(
+  "arcball delta of orthogonal vectors is a 90 degree rotation",
+  close(quarterTurn[0], 0, 1e-9) &&
+    close(quarterTurn[1], 0, 1e-9) &&
+    close(quarterTurn[2], Math.SQRT1_2, 1e-9) &&
+    close(quarterTurn[3], Math.SQRT1_2, 1e-9) &&
+    close(quarterMatrix[0], 0, 1e-9) &&
+    close(quarterMatrix[1], 1, 1e-9) &&
+    close(quarterMatrix[2], 0, 1e-9),
+);
+const oppositeArcball = arcballDelta([1, 0, 0], [-1, 0, 0]);
+const diagonalArcball = arcballDelta(normalize([1, 2, 3]), normalize([-2, 1, 0.5]));
+check(
+  "arcball delta is normalized",
+  [quarterTurn, oppositeArcball, diagonalArcball].every((q) =>
+    close(Math.hypot(...q), 1, 1e-9),
+  ),
+);
+
+const slerpA = axisAngleQuaternion([0, 1, 0], 0.3);
+const slerpB = axisAngleQuaternion([1, 0, 0], 1.2);
+const slerpStart = quaternionSlerp(slerpA, slerpB, 0);
+const slerpEnd = quaternionSlerp(slerpA, slerpB, 1);
+const slerpMid = quaternionSlerp(slerpA, slerpB, 0.5);
+const quaternionAngle = (a, b) =>
+  2 * Math.acos(Math.min(1, Math.abs(quaternionDot(a, b))));
+check(
+  "quaternion slerp hits both endpoints",
+  [0, 1, 2, 3].every((i) =>
+    close(slerpStart[i], slerpA[i], 1e-9) &&
+    close(slerpEnd[i], slerpB[i], 1e-9),
+  ),
+);
+check(
+  "quaternion slerp midpoint stays on the great circle",
+  close(Math.hypot(...slerpMid), 1, 1e-9) &&
+    close(quaternionAngle(slerpA, slerpMid) * 2,
+          quaternionAngle(slerpA, slerpB), 1e-6) &&
+    close(quaternionAngle(slerpMid, slerpB) * 2,
+          quaternionAngle(slerpA, slerpB), 1e-6),
+);
+const slerpNegativeB = slerpB.map((value) => -value);
+const slerpNegativeMid = quaternionSlerp(slerpA, slerpNegativeB, 0.5);
+check(
+  "quaternion slerp takes the shortest path for opposite signs",
+  close(Math.abs(quaternionDot(slerpMid, slerpNegativeMid)), 1, 1e-6),
+);
+const slerpNear = quaternionSlerp(
+  slerpA,
+  quaternionMultiply(slerpA, axisAngleQuaternion([0, 0, 1], 1e-6)),
+  0.5,
+);
+const slerpSame = quaternionSlerp(slerpA, slerpA, 0.5);
+check(
+  "quaternion slerp is stable near identity",
+  slerpNear.every(Number.isFinite) &&
+    close(Math.hypot(...slerpNear), 1, 1e-9) &&
+    Math.abs(quaternionDot(slerpNear, slerpA)) > 0.999999 &&
+    [0, 1, 2, 3].every((i) => close(slerpSame[i], slerpA[i], 1e-9)),
+);
+
+const identityAxisAngle = quaternionAxisAngle([0, 0, 0, 1]);
+check(
+  "quaternion axis-angle of identity is zero",
+  close(identityAxisAngle[3], 0, 1e-9) &&
+    close(identityAxisAngle[0], 0, 1e-9) &&
+    close(identityAxisAngle[1], 0, 1e-9) &&
+    close(identityAxisAngle[2], 0, 1e-9),
+);
+const quarterZ = axisAngleQuaternion([0, 0, 1], Math.PI / 2);
+const extractedQuarter = quaternionAxisAngle(quarterZ);
+const extractedFlipped = quaternionAxisAngle(quarterZ.map((value) => -value));
+check(
+  "quaternion axis-angle extracts axis and angle",
+  close(extractedQuarter[0], 0, 1e-9) &&
+    close(extractedQuarter[1], 0, 1e-9) &&
+    close(extractedQuarter[2], 1, 1e-9) &&
+    close(extractedQuarter[3], Math.PI / 2, 1e-9) &&
+    close(extractedFlipped[2], 1, 1e-9) &&
+    close(extractedFlipped[3], Math.PI / 2, 1e-9),
+);
+const zeroVelocity = angularVelocity([0, 0, 0, 1], 0.016, 8);
+const quarterVelocity = angularVelocity(quarterZ, 0.5, 8);
+const clampedVelocity = angularVelocity(quarterZ, 0.001, 8);
+const zeroDtVelocity = angularVelocity(quarterZ, 0, 8);
+check(
+  "angular velocity extraction handles identity and zero dt",
+  zeroVelocity.every((value) => close(value, 0, 1e-9)) &&
+    zeroDtVelocity.every((value) => Number.isFinite(value) && close(value, 0, 1e-9)),
+);
+check(
+  "angular velocity uses the rotation axis and clamps speed",
+  close(quarterVelocity[0], 0, 1e-9) &&
+    close(quarterVelocity[1], 0, 1e-9) &&
+    close(quarterVelocity[2], Math.PI, 1e-6) &&
+    close(Math.hypot(...clampedVelocity), 8, 1e-9) &&
+    close(clampedVelocity[2], 8, 1e-9),
+);
+const blendedVelocity = blendVelocity([0, 0, 0], [2, 0, 0], 0.5);
+const decayedVelocity = decayVelocity([4, 0, 0], 0.2, 5);
+check(
+  "drag velocity blends and decays",
+  close(blendedVelocity[0], 1, 1e-9) &&
+    close(decayedVelocity[0], 4 * Math.exp(-1), 1e-9) &&
+    close(decayedVelocity[1], 0, 1e-9) &&
+    close(decayedVelocity[2], 0, 1e-9),
+);
+
 const viewports = [[1200, 800], [390, 844], [1001, 777], [2560, 1080]];
 for (const [width, height] of viewports) {
   for (const progress of [0, 0.5, 1]) {
@@ -204,7 +343,33 @@ check(
     explodedDescription.cellParams === undefined,
 );
 
+check(
+  "rotation settings replace sway with a constant spin",
+  scene.rotation.baseYaw === 0.46 &&
+    scene.rotation.baseTilt === 0.3 &&
+    scene.rotation.baseRoll === 0.04 &&
+    scene.rotation.spin === 0.05 &&
+    scene.rotation.swayYaw === undefined &&
+    scene.rotation.swayTilt === undefined &&
+    scene.rotation.swayPeriod === undefined,
+);
+
 const atZero = matrix3(rotation(0));
+const baseQuaternion = quaternionMultiply(
+  quaternionMultiply(
+    axisAngleQuaternion([0, 1, 0], scene.rotation.baseYaw),
+    axisAngleQuaternion([1, 0, 0], scene.rotation.baseTilt),
+  ),
+  axisAngleQuaternion([0, 0, 1], scene.rotation.baseRoll),
+);
+const baseMatrix = matrix3(quaternionMatrix(baseQuaternion));
+let baseError = 0;
+for (let i = 0; i < 3; ++i) {
+  for (let j = 0; j < 3; ++j) {
+    baseError = Math.max(baseError, Math.abs(atZero[i][j] - baseMatrix[i][j]));
+  }
+}
+check("t=0 matches the base 3/4 pose", baseError < 1e-9);
 
 const transformNormal = (matrix, vector) => matrix.map((row) =>
   row[0] * vector[0] + row[1] * vector[1] + row[2] * vector[2],
@@ -220,28 +385,27 @@ check(
     right[2] < 0 && bottom[2] < 0,
 );
 
-const period = scene.rotation.swayPeriod;
+let maxSpinError = 0;
+for (const seconds of [0, 0.7, 5, 33.3, 1000]) {
+  for (const dt of [0.5, 2.3, 7.5, -1.2]) {
+    const measured = relativeAngle(matrix3(rotation(seconds)),
+                                   matrix3(rotation(seconds + dt)));
+    maxSpinError = Math.max(maxSpinError,
+                            Math.abs(measured - scene.rotation.spin * Math.abs(dt)));
+  }
+}
+check("rotation advances at the configured constant spin", maxSpinError < 1e-5);
+
+const afterThirty = relativeAngle(atZero, matrix3(rotation(30)));
 check(
-  "rotation sways away from the base pose",
-  relativeAngle(atZero, matrix3(rotation(period / 4))) > 0.01,
+  "rotation keeps advancing without a sway bound",
+  close(afterThirty, scene.rotation.spin * 30, 1e-6) &&
+    afterThirty > 1.0 &&
+    close(relativeAngle(matrix3(rotation(1000)), matrix3(rotation(1030))),
+          scene.rotation.spin * 30, 1e-6),
 );
 
-const swayLimit = scene.rotation.swayYaw + scene.rotation.swayTilt + 1e-6;
-let maxAngleFromBase = 0;
-for (let index = 0; index < 2000; ++index) {
-  const seconds = index * 0.37;
-  maxAngleFromBase = Math.max(
-    maxAngleFromBase,
-    relativeAngle(atZero, matrix3(rotation(seconds))),
-  );
-  const longSeconds = 1000 + index * 137.13;
-  maxAngleFromBase = Math.max(
-    maxAngleFromBase,
-    relativeAngle(atZero, matrix3(rotation(longSeconds))),
-  );
-}
-check("rotation stays within the sway bound forever", maxAngleFromBase <= swayLimit);
-
+const period = (2 * Math.PI) / scene.rotation.spin;
 let periodicError = 0;
 for (const seconds of [0, 1.3, 100, 4321.7]) {
   const before = matrix3(rotation(seconds));
@@ -252,7 +416,73 @@ for (const seconds of [0, 1.3, 100, 4321.7]) {
     }
   }
 }
-check("rotation repeats without accumulating", periodicError < 1e-6);
+check("rotation repeats after one spin period", periodicError < 1e-6);
+check("rotation is deterministic",
+  JSON.stringify(rotation(12.3)) === JSON.stringify(rotation(12.3)));
+
+const defaultDragDescription = sceneDescription(0, 0, 1200, 800, world);
+const identityDragDescription =
+  sceneDescription(0, 0, 1200, 800, world, [0, 0, 0, 1]);
+let identityDragError = 0;
+for (let i = 0; i < 16; ++i) {
+  identityDragError = Math.max(
+    identityDragError,
+    Math.abs(defaultDragDescription.models[0][i] -
+             identityDragDescription.models[0][i]),
+  );
+}
+check("omitted drag keeps the existing pose", identityDragError < 1e-9);
+
+const dragQuarterTurn = axisAngleQuaternion([1, 0, 0], Math.PI / 2);
+const draggedDescription = sceneDescription(0, 0, 1200, 800, world, dragQuarterTurn);
+const expectedDragMatrix =
+  matrix3(quaternionMatrix(quaternionMultiply(dragQuarterTurn, baseQuaternion)));
+const draggedMatrix = matrix3(draggedDescription.models[0]);
+let dragCompositionError = 0;
+for (let i = 0; i < 3; ++i) {
+  for (let j = 0; j < 3; ++j) {
+    dragCompositionError = Math.max(
+      dragCompositionError,
+      Math.abs(draggedMatrix[i][j] - expectedDragMatrix[i][j]),
+    );
+  }
+}
+check(
+  "drag rotation pre-multiplies the pose",
+  dragCompositionError < 1e-6,
+);
+const draggedFront = transformNormal(draggedMatrix, [0, 0, 1]);
+const draggedTop = transformNormal(draggedMatrix, [0, 1, 0]);
+const baseFront = transformNormal(atZero, [0, 0, 1]);
+const baseTop = transformNormal(atZero, [0, 1, 0]);
+const expectedDraggedFront = [baseFront[0], -baseFront[2], baseFront[1]];
+const expectedDraggedTop = [baseTop[0], -baseTop[2], baseTop[1]];
+check(
+  "drag rotates the visible faces in camera space",
+  expectedDraggedFront.every((value, i) => close(draggedFront[i], value, 1e-6)) &&
+    expectedDraggedTop.every((value, i) => close(draggedTop[i], value, 1e-6)) &&
+    relativeAngle(draggedMatrix, atZero) > 0.5,
+);
+const spinAtFive = axisAngleQuaternion([0, 1, 0], 5 * scene.rotation.spin);
+const expectedDraggedSpin = matrix3(
+  quaternionMatrix(
+    quaternionMultiply(dragQuarterTurn,
+                       quaternionMultiply(spinAtFive, baseQuaternion)),
+  ),
+);
+const draggedSpinMatrix = matrix3(
+  sceneDescription(5, 0, 1200, 800, world, dragQuarterTurn).models[0],
+);
+let draggedSpinError = 0;
+for (let i = 0; i < 3; ++i) {
+  for (let j = 0; j < 3; ++j) {
+    draggedSpinError = Math.max(
+      draggedSpinError,
+      Math.abs(draggedSpinMatrix[i][j] - expectedDraggedSpin[i][j]),
+    );
+  }
+}
+check("drag composes with the auto spin in camera space", draggedSpinError < 1e-6);
 
 check("smooth-step clamps below", smoothStep(0.2, 0.8, 0.1) === 0);
 check("smooth-step clamps above", smoothStep(0.2, 0.8, 0.9) === 1);

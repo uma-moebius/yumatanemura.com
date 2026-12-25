@@ -111,17 +111,20 @@
                                                 twist-range))))))))
     cells))
 
+(defun rotation-quaternion (seconds rotation)
+  (let* ((base
+           (quaternion-multiply
+            (quaternion-multiply
+             (axis-angle-quaternion (array 0 1 0) (ps:@ rotation base-yaw))
+             (axis-angle-quaternion (array 1 0 0) (ps:@ rotation base-tilt)))
+            (axis-angle-quaternion (array 0 0 1) (ps:@ rotation base-roll))))
+         (spin
+           (axis-angle-quaternion (array 0 1 0)
+                                  (* seconds (ps:@ rotation spin)))))
+    (quaternion-multiply spin base)))
+
 (defun auto-rotation (seconds rotation)
-  (let* ((sway (sin (* (/ seconds (ps:@ rotation sway-period))
-                       6.283185307179586)))
-         (yaw (+ (ps:@ rotation base-yaw) (* (ps:@ rotation sway-yaw) sway)))
-         (tilt (+ (ps:@ rotation base-tilt) (* (ps:@ rotation sway-tilt) sway))))
-    (quaternion-matrix
-     (quaternion-multiply
-      (quaternion-multiply
-       (axis-angle-quaternion (array 0 1 0) yaw)
-       (axis-angle-quaternion (array 1 0 0) tilt))
-      (axis-angle-quaternion (array 0 0 1) (ps:@ rotation base-roll))))))
+  (quaternion-matrix (rotation-quaternion seconds rotation)))
 
 (defun cell-depth (center divisions)
   (let ((extent (max (abs (aref center 0))
@@ -215,7 +218,7 @@
       (ps:chain models (push (cell-model (aref cells index) group parameters))))
     models))
 
-(defun scene-description (seconds progress width height world)
+(defun scene-description (seconds progress width height world &optional drag)
   (let* ((scene (ps:@ world scene))
          (onset-scale (cell-onset-scale (ps:@ world cells)
                                         (ps:@ scene divisions)
@@ -231,7 +234,10 @@
          (view (look-at (array 0 0 distance)
                         (array 0 0 0)
                         (array 0 1 0)))
-         (group (auto-rotation seconds (ps:@ scene rotation)))
+         (group
+           (quaternion-matrix
+            (quaternion-multiply (if drag drag (array 0 0 0 1))
+                                 (rotation-quaternion seconds (ps:@ scene rotation)))))
          (solid (< progress (ps:@ scene solid-below)))
          (models (if solid
                      (array group)

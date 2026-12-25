@@ -40,6 +40,32 @@ canvas {
   height: 100dvh;
   display: block;
   z-index: 0;
+  touch-action: pan-y;
+  cursor: grab;
+  user-select: none;
+}
+
+canvas.is-dragging {
+  cursor: grabbing;
+}
+
+.drag-hint {
+  position: fixed;
+  left: 50%;
+  bottom: var(--edge);
+  z-index: 2;
+  transform: translateX(-50%);
+  font-family: var(--sans);
+  font-size: 10px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  opacity: 0.45;
+  pointer-events: none;
+  user-select: none;
+}
+
+.drag-hint[hidden] {
+  display: none;
 }
 
 .scene-fallback {
