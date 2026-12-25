@@ -182,6 +182,13 @@ canvas.is-dragging {
 
 html.about-ready .about-stage {
   margin-top: -40dvh;
+  margin-bottom: -30dvh;
+}
+
+.works {
+  position: relative;
+  min-height: 100dvh;
+  background: #fff;
 }
 
 html.about-ready:not(.about-pinned):not(.about-revealed) .about {

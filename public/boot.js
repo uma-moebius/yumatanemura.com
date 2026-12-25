@@ -47,6 +47,7 @@ function setupAboutCover() {
   if (!query || typeof query.matches !== "boolean") return;
 
   const ABOUT_PIN = 0.6;
+  const ABOUT_EXIT = 0.45;
   const ABOUT_BAND = 0.26;
   const ABOUT_SHRINK_STEPS = 5;
   const ABOUT_BLOB_WEIGHT = 0.12;
@@ -66,6 +67,7 @@ function setupAboutCover() {
     "uniform float uPopNoiseScale;" +
     "uniform float uBand;" +
     "uniform float uShrinkSteps;" +
+    "uniform float uExit;" +
     "float popHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }" +
     "float popNoise(vec2 p) {" +
     "  vec2 i = floor(p); vec2 f = fract(p); vec2 u = f * f * (3.0 - 2.0 * f);" +
@@ -89,14 +91,16 @@ function setupAboutCover() {
     "  vec2 groupCenterQ = (groupId + 0.5) * group;" +
     "  vec2 groupCenter = uResolution * 0.5 + uPitch * vec2(c * groupCenterQ.x - s * groupCenterQ.y, s * groupCenterQ.x + c * groupCenterQ.y);" +
     "  float vertical = clamp(groupCenter.y / uResolution.y, 0.0, 1.0);" +
+    "  float order = mix(vertical, 1.0 - vertical, uExit);" +
     "  float blob = popNoise(groupCenterQ * uPopNoiseScale + vec2(7.3, 4.1));" +
     "  float h = popHash(groupId + vec2(17.0, 31.0));" +
-    "  float envelope = 4.0 * vertical * (1.0 - vertical);" +
-    "  float rank = clamp(vertical + envelope * ((blob * 2.0 - 1.0) * uPopBlob + (h * 2.0 - 1.0) * uPopJitter), 0.0, 1.0);" +
+    "  float envelope = 4.0 * order * (1.0 - order);" +
+    "  float rank = clamp(order + envelope * ((blob * 2.0 - 1.0) * uPopBlob + (h * 2.0 - 1.0) * uPopJitter), 0.0, 1.0);" +
     "  float stepped = (floor(rank * uPopSteps) + 1.0) / uPopSteps;" +
     "  float cutoff = (stepped + uBand) / (1.0 + uBand);" +
-    "  float alive = 1.0 - step(cutoff, uProgress);" +
-    "  float edge = clamp((cutoff - uProgress) * (1.0 + uBand) / uBand, 0.0, 1.0);" +
+    "  float progress = mix(uProgress, 1.0 - uProgress, uExit);" +
+    "  float alive = 1.0 - step(cutoff, progress);" +
+    "  float edge = clamp((cutoff - progress) * (1.0 + uBand) / uBand, 0.0, 1.0);" +
     "  float edgeStep = floor(edge * uShrinkSteps) / uShrinkSteps;" +
     "  vec2 centerQ = cell + 0.5;" +
     "  vec2 center = uResolution * 0.5 + uPitch * vec2(c * centerQ.x - s * centerQ.y, s * centerQ.x + c * centerQ.y);" +
@@ -186,6 +190,7 @@ function setupAboutCover() {
         noiseScale: gl.getUniformLocation(program, "uPopNoiseScale"),
         band: gl.getUniformLocation(program, "uBand"),
         shrinkSteps: gl.getUniformLocation(program, "uShrinkSteps"),
+        exit: gl.getUniformLocation(program, "uExit"),
       };
       return true;
     } catch (error) {
@@ -196,7 +201,7 @@ function setupAboutCover() {
     }
   }
 
-  function draw(t) {
+  function draw(t, exitMode) {
     if (!init()) return;
     const rect = cover.getBoundingClientRect();
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -206,7 +211,8 @@ function setupAboutCover() {
       cover.width = width;
       cover.height = height;
     }
-    const key = width + "x" + height + ":" + t.toFixed(5);
+    const exitFlag = exitMode ? 1 : 0;
+    const key = width + "x" + height + ":" + t.toFixed(5) + ":" + exitFlag;
     if (key === lastKey) return;
     lastKey = key;
     const pitch = Math.max(1, Math.floor(width / 128 + 0.5));
@@ -217,6 +223,7 @@ function setupAboutCover() {
     gl.uniform2f(locations.resolution, width, height);
     gl.uniform1f(locations.pitch, pitch);
     gl.uniform1f(locations.progress, t);
+    gl.uniform1f(locations.exit, exitFlag);
     gl.uniform1f(locations.steps, 20);
     gl.uniform1f(locations.group, 2);
     gl.uniform1f(locations.jitter, ABOUT_HASH_WEIGHT);
@@ -251,24 +258,44 @@ function setupAboutCover() {
     const height = window.innerHeight || 1;
     const pin = height * ABOUT_PIN;
     const top = rect.top;
+    const next = document.getElementById("works");
+    const nextTop = next ? next.getBoundingClientRect().top : Infinity;
+
+    if (nextTop <= 0.75) {
+      root.classList.remove("about-pinned", "about-revealed");
+      cover.hidden = true;
+      lastKey = "";
+      return;
+    }
     if (top > pin) {
       root.classList.remove("about-pinned", "about-revealed");
       cover.hidden = true;
       lastKey = "";
       return;
     }
-    if (top > 0) {
-      root.classList.remove("about-revealed");
-      root.classList.add("about-pinned");
-      if (cover.hidden) cover.hidden = false;
-      const t = Math.max(0, Math.min(1, (pin - top) / pin));
-      draw(t);
+    root.classList.remove("about-revealed");
+    root.classList.add("about-pinned");
+    const enterT = Math.max(0, Math.min(1, (pin - top) / pin));
+    if (enterT < 1) {
+      if (cover.hidden) {
+        cover.hidden = false;
+        lastKey = "";
+      }
+      draw(enterT, false);
       return;
     }
-    root.classList.remove("about-pinned");
-    root.classList.add("about-revealed");
-    cover.hidden = true;
-    lastKey = "";
+    const exitDist = height * ABOUT_EXIT;
+    if (nextTop > exitDist) {
+      cover.hidden = true;
+      lastKey = "";
+      return;
+    }
+    const exitT = Math.max(0, Math.min(1, 1 - nextTop / exitDist));
+    if (cover.hidden) {
+      cover.hidden = false;
+      lastKey = "";
+    }
+    draw(exitT, true);
   }
 
   window.addEventListener("scroll", sync);
@@ -570,3 +597,120 @@ function setupHello() {
   sync();
 }
 setupHello();
+
+function setupWheelScroll() {
+  if (typeof window === "undefined" || typeof document === "undefined") return;
+  if (
+    typeof window.addEventListener !== "function" ||
+    typeof window.matchMedia !== "function" ||
+    typeof window.requestAnimationFrame !== "function"
+  ) {
+    return;
+  }
+  const query = window.matchMedia("(prefers-reduced-motion: reduce)");
+  if (!query || typeof query.matches !== "boolean") return;
+
+  const TAU = 0.12;
+  const LINE_PX = 32;
+  let target = 0;
+  let current = 0;
+  let frame = 0;
+  let lastTime = 0;
+
+  function maxScroll() {
+    return Math.max(
+      0,
+      document.documentElement.scrollHeight - (window.innerHeight || 1),
+    );
+  }
+
+  function write(y) {
+    try {
+      window.scrollTo({
+        top: y,
+        left: window.scrollX || 0,
+        behavior: "instant",
+      });
+    } catch (error) {
+      window.scrollTo(0, y);
+    }
+  }
+
+  function stop() {
+    if (!frame) return;
+    window.cancelAnimationFrame(frame);
+    frame = 0;
+    document.documentElement.style.scrollBehavior = "";
+  }
+
+  function cancel() {
+    stop();
+    current = window.scrollY || 0;
+    target = current;
+  }
+
+  function tick(now) {
+    frame = 0;
+    const dt = Math.min(0.05, Math.max(0.008, (now - lastTime) / 1000));
+    lastTime = now;
+    target = Math.min(target, maxScroll());
+    const k = 1 - Math.exp(-dt / TAU);
+    current += (target - current) * k;
+    if (Math.abs(target - current) < 0.35) current = target;
+    write(current);
+    if (current !== target) {
+      frame = window.requestAnimationFrame(tick);
+    } else {
+      document.documentElement.style.scrollBehavior = "";
+    }
+  }
+
+  function start() {
+    if (frame) return;
+    document.documentElement.style.scrollBehavior = "auto";
+    lastTime = performance.now();
+    frame = window.requestAnimationFrame(tick);
+  }
+
+  window.addEventListener(
+    "wheel",
+    (event) => {
+      if (query.matches || event.ctrlKey) return;
+      const dy = event.deltaY;
+      const dx = event.deltaX;
+      if (!dy || Math.abs(dy) <= Math.abs(dx)) return;
+      event.preventDefault();
+      const unit =
+        event.deltaMode === 1
+          ? LINE_PX
+          : event.deltaMode === 2
+            ? window.innerHeight || 1
+            : 1;
+      if (!frame) {
+        current = window.scrollY || 0;
+        target = current;
+      }
+      target = Math.max(0, Math.min(maxScroll(), target + dy * unit));
+      start();
+    },
+    { passive: false },
+  );
+
+  window.addEventListener("keydown", cancel, { passive: true });
+  window.addEventListener("pointerdown", cancel, {
+    passive: true,
+    capture: true,
+  });
+  window.addEventListener("touchstart", cancel, {
+    passive: true,
+    capture: true,
+  });
+  window.addEventListener("resize", cancel);
+  if (typeof query.addEventListener === "function") {
+    query.addEventListener("change", cancel);
+  } else if (typeof query.addListener === "function") {
+    query.addListener(cancel);
+  }
+}
+
+setupWheelScroll();
