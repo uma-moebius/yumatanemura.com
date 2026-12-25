@@ -249,11 +249,85 @@ html.about-pinned .about {
   }
 }
 
+.hello {
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  color: var(--ink);
+  font-family: ui-monospace, "SF Mono", Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+  font-size: clamp(24px, 2.8vw, 40px);
+  font-weight: 400;
+  line-height: 1;
+  font-variant-ligatures: none;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.hello[hidden] {
+  display: none;
+}
+
+.hello__line {
+  display: flex;
+  align-items: center;
+  width: 7ch;
+  height: 1.2em;
+  margin: 0;
+  white-space: pre;
+}
+
+.hello__text {
+  display: block;
+  flex: none;
+  text-align: left;
+  white-space: pre;
+}
+
+.hello__cursor {
+  display: block;
+  flex: none;
+  width: 1ch;
+  height: 1.12em;
+  background: currentColor;
+  animation: hello-blink 1.06s steps(1) infinite;
+}
+
+.hello__cursor.is-typing {
+  animation: none;
+}
+
+@keyframes hello-blink {
+  0%,
+  49% {
+    opacity: 1;
+  }
+
+  50%,
+  100% {
+    opacity: 0;
+  }
+}
+
 /* Temporary: hide all copy while the visual is being shaped. */
 header,
 footer,
 .drag-hint {
   display: none;
+}
+
+@media (max-width: 760px) {
+  .hello {
+    font-size: clamp(22px, 7.5vw, 34px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hello {
+    display: none;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

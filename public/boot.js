@@ -282,3 +282,291 @@ function setupAboutCover() {
 }
 
 setupAboutCover();
+
+function setupHello() {
+  if (typeof window === "undefined" || typeof document === "undefined") return;
+  if (
+    typeof window.matchMedia !== "function" ||
+    typeof window.addEventListener !== "function"
+  ) {
+    return;
+  }
+  const hello = document.getElementById("hello");
+  const line = hello ? hello.querySelector(".hello__line") : null;
+  const text = document.getElementById("hello-text");
+  const cursor = document.getElementById("hello-cursor");
+  const scene = document.getElementById("scene-spacer");
+  if (!hello || !line || !text || !cursor || !scene) return;
+  const query = window.matchMedia("(prefers-reduced-motion: reduce)");
+  if (!query || typeof query.matches !== "boolean") return;
+
+  const WORD = "Hello.";
+  const START = 0.74;
+  const LEAD = 130;
+  const INTERVAL = 60;
+  const BLINK = 500;
+  const WIPE = 0.6;
+  // same halftone rules as setupAboutCover
+  const BAND = 0.26;
+  const POP_STEPS = 20;
+  const GROUP = 2;
+  const BLOB_WEIGHT = 0.12;
+  const JITTER_WEIGHT = 0.07;
+  const NOISE_SCALE = 0.06;
+  const SHRINK_STEPS = 5;
+
+  let started = false;
+  let run = 0;
+  let timers = [];
+  let cursorTimer = 0;
+  let shown = -1;
+
+  const fract = (x) => x - Math.floor(x);
+  const popHash = (x, y) =>
+    fract(Math.sin(x * 127.1 + y * 311.7) * 43758.5453);
+
+  function popNoise(x, y) {
+    const ix = Math.floor(x);
+    const iy = Math.floor(y);
+    const fx = x - ix;
+    const fy = y - iy;
+    const ux = fx * fx * (3 - 2 * fx);
+    const uy = fy * fy * (3 - 2 * fy);
+    const a = popHash(ix, iy);
+    const b = popHash(ix + 1, iy);
+    const c = popHash(ix, iy + 1);
+    const d = popHash(ix + 1, iy + 1);
+    return (a * (1 - ux) + b * ux) * (1 - uy) + (c * (1 - ux) + d * ux) * uy;
+  }
+
+  function radiusCurve(d) {
+    const dd = Math.max(0, Math.min(1, d));
+    const u = Math.max(0, Math.min(1, (dd - 0.7) / 0.3));
+    const edge = u * u * (3 - 2 * u);
+    const coefficient = dd < 0.7 ? 0.5 : 0.5 + (0.71 - 0.5) * edge;
+    return coefficient * Math.sqrt(dd);
+  }
+
+  function clearMask() {
+    line.style.webkitMaskImage = "";
+    line.style.maskImage = "";
+  }
+
+  // Clip the line with the same white halftone dots the cover erodes.
+  function updateMask(wipeT) {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const W = window.innerWidth || 1;
+    const H = window.innerHeight || 1;
+    const Wd = Math.max(1, Math.round(W * dpr));
+    const Hd = Math.max(1, Math.round(H * dpr));
+    const pitch = Math.max(1, Math.floor(Wd / 128 + 0.5));
+    const rect = line.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) {
+      clearMask();
+      return 0;
+    }
+    const lx0 = rect.left * dpr;
+    const lx1 = rect.right * dpr;
+    const ly0 = (H - rect.bottom) * dpr;
+    const ly1 = (H - rect.top) * dpr;
+    const cx0 = Wd * 0.5;
+    const cy0 = Hd * 0.5;
+    const c = Math.SQRT1_2;
+    const s = Math.SQRT1_2;
+    const mx = (lx0 + lx1) / 2 - cx0;
+    const my = (ly0 + ly1) / 2 - cy0;
+    const qx = (c * mx + s * my) / pitch;
+    const qy = (-s * mx + c * my) / pitch;
+    const pad = Math.hypot((lx1 - lx0) / 2, (ly1 - ly0) / 2) + pitch;
+    const range = Math.ceil(pad / pitch) + 1;
+    const circles = [];
+
+    for (let j = Math.floor(qy - range); j <= Math.ceil(qy + range); j += 1) {
+      for (let i = Math.floor(qx - range); i <= Math.ceil(qx + range); i += 1) {
+        const centerQx = i + 0.5;
+        const centerQy = j + 0.5;
+        const X = cx0 + pitch * (c * centerQx - s * centerQy);
+        const Y = cy0 + pitch * (s * centerQx + c * centerQy);
+        if (X < lx0 - pitch || X > lx1 + pitch || Y < ly0 - pitch || Y > ly1 + pitch) {
+          continue;
+        }
+        const gx = Math.floor(i / GROUP);
+        const gy = Math.floor(j / GROUP);
+        const gcx = (gx + 0.5) * GROUP;
+        const gcy = (gy + 0.5) * GROUP;
+        const gX = cx0 + pitch * (c * gcx - s * gcy);
+        const gY = cy0 + pitch * (s * gcx + c * gcy);
+        const vertical = Math.max(0, Math.min(1, gY / Hd));
+        const blob = popNoise(
+          gcx * NOISE_SCALE + 7.3,
+          gcy * NOISE_SCALE + 4.1,
+        );
+        const h = popHash(gx + 17, gy + 31);
+        const envelope = 4 * vertical * (1 - vertical);
+        const rank = Math.max(
+          0,
+          Math.min(
+            1,
+            vertical +
+              envelope *
+                ((blob * 2 - 1) * BLOB_WEIGHT + (h * 2 - 1) * JITTER_WEIGHT),
+          ),
+        );
+        const stepped = (Math.floor(rank * POP_STEPS) + 1) / POP_STEPS;
+        const cutoff = (stepped + BAND) / (1 + BAND);
+        if (wipeT >= cutoff) continue;
+        const edge = Math.max(
+          0,
+          Math.min(1, ((cutoff - wipeT) * (1 + BAND)) / BAND),
+        );
+        const edgeStep = Math.floor(edge * SHRINK_STEPS) / SHRINK_STEPS;
+        const radius = radiusCurve(edgeStep) * pitch;
+        if (radius <= 0.2) continue;
+        if (
+          X + radius < lx0 ||
+          X - radius > lx1 ||
+          Y + radius < ly0 ||
+          Y - radius > ly1
+        ) {
+          continue;
+        }
+        const cx = X / dpr - rect.left;
+        const cy = H - Y / dpr - rect.top;
+        circles.push(
+          '<circle cx="' +
+            cx.toFixed(2) +
+            '" cy="' +
+            cy.toFixed(2) +
+            '" r="' +
+            (radius / dpr).toFixed(2) +
+            '"/>',
+        );
+      }
+    }
+
+    if (!circles.length) {
+      clearMask();
+      return 0;
+    }
+    const svg =
+      '<svg xmlns="http://www.w3.org/2000/svg" width="' +
+      rect.width.toFixed(2) +
+      '" height="' +
+      rect.height.toFixed(2) +
+      '" viewBox="0 0 ' +
+      rect.width.toFixed(2) +
+      " " +
+      rect.height.toFixed(2) +
+      '"><g fill="#000">' +
+      circles.join("") +
+      "</g></svg>";
+    const url =
+      'url("data:image/svg+xml;base64,' + window.btoa(svg) + '")';
+    line.style.webkitMaskImage = url;
+    line.style.maskImage = url;
+    line.style.webkitMaskRepeat = "no-repeat";
+    line.style.maskRepeat = "no-repeat";
+    line.style.webkitMaskSize = "100% 100%";
+    line.style.maskSize = "100% 100%";
+    line.style.maskMode = "alpha";
+    return circles.length;
+  }
+
+  function clearTimers() {
+    for (const id of timers) window.clearTimeout(id);
+    timers = [];
+  }
+
+  function paint(count) {
+    if (count !== shown) {
+      shown = count;
+      text.textContent = WORD.slice(0, count);
+    }
+    cursor.classList.add("is-typing");
+    window.clearTimeout(cursorTimer);
+    cursorTimer = window.setTimeout(
+      () => cursor.classList.remove("is-typing"),
+      BLINK,
+    );
+  }
+
+  function reset() {
+    run += 1;
+    clearTimers();
+    window.clearTimeout(cursorTimer);
+    started = false;
+    shown = -1;
+    text.textContent = "";
+    cursor.classList.remove("is-typing");
+    clearMask();
+  }
+
+  function start() {
+    clearTimers();
+    window.clearTimeout(cursorTimer);
+    const id = ++run;
+    started = true;
+    paint(0);
+    for (let i = 1; i <= WORD.length; i += 1) {
+      timers.push(
+        window.setTimeout(() => {
+          if (id === run) paint(i);
+        }, LEAD + (i - 1) * INTERVAL),
+      );
+    }
+  }
+
+  function sync() {
+    if (query.matches) {
+      if (started || shown !== -1) reset();
+      hello.hidden = true;
+      clearMask();
+      return;
+    }
+    const height = window.innerHeight || 1;
+    const length = Math.max(1, scene.offsetHeight - height);
+    const raw = Math.max(0, (window.scrollY || 0) / length);
+
+    if (raw < START) {
+      if (started || shown !== -1) reset();
+      hello.hidden = true;
+      clearMask();
+      return;
+    }
+    if (raw < 1) {
+      if (!started) start();
+      hello.hidden = false;
+      clearMask();
+      return;
+    }
+    if (!started) {
+      hello.hidden = true;
+      clearMask();
+      return;
+    }
+    const wipeT = Math.max(0, Math.min(1, (raw - 1) / WIPE));
+    if (wipeT <= 0) {
+      hello.hidden = false;
+      clearMask();
+      return;
+    }
+    if (wipeT >= 1) {
+      hello.hidden = true;
+      clearMask();
+      return;
+    }
+    hello.hidden = false;
+    const count = updateMask(wipeT);
+    if (count === 0) hello.hidden = true;
+  }
+
+  window.addEventListener("scroll", sync);
+  window.addEventListener("resize", sync);
+  if (typeof query.addEventListener === "function") {
+    query.addEventListener("change", sync);
+  } else if (typeof query.addListener === "function") {
+    query.addListener(sync);
+  }
+  sync();
+}
+setupHello();
