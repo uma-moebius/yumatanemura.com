@@ -69,7 +69,6 @@
                resolution (ps:chain gl (get-uniform-location program "uResolution"))
                input-resolution (ps:chain gl (get-uniform-location program "uInputResolution"))
                pitch (ps:chain gl (get-uniform-location program "uPitch"))
-               subject (ps:chain gl (get-uniform-location program "uSubject"))
                progress (ps:chain gl (get-uniform-location program "uProgress"))
                velocity (ps:chain gl (get-uniform-location program "uVelocity")))))
 
@@ -114,8 +113,6 @@
     (ps:chain gl (uniform1f (ps:@ pass velocity) (ps:@ frame velocity))))
   (when (ps:@ pass pitch)
     (ps:chain gl (uniform1f (ps:@ pass pitch) pitch)))
-  (when (ps:@ pass subject)
-    (ps:chain gl (uniform1f (ps:@ pass subject) (ps:@ frame subject))))
   (when (ps:@ pass resolution)
     (ps:chain gl (uniform2f (ps:@ pass resolution) width height)))
   (when (ps:@ pass input-resolution)

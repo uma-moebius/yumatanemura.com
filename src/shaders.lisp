@@ -13,12 +13,13 @@ void main() {
 }")
 
 (defparameter *scene-fragment-source*
-  "precision mediump float;
+  "precision highp float;
 varying vec3 vNormal;
 varying vec3 vColor;
 uniform vec3 uLightDirection;
 uniform float uAmbient;
 uniform float uDiffuse;
+
 void main() {
   vec3 normal = normalize(vNormal);
   float light = max(dot(normal, normalize(uLightDirection)), 0.0);
@@ -79,6 +80,29 @@ uniform vec2 uResolution;
 uniform vec2 uInputResolution;
 uniform float uPitch;
 uniform float uGridAngle;
+uniform float uProgress;
+uniform vec2 uPopRange;
+uniform float uPopJitter;
+uniform float uPopReach;
+uniform float uPopSteps;
+uniform float uPopGroup;
+uniform float uPopBlob;
+uniform float uPopNoiseScale;
+
+float popHash(vec2 p) {
+  return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+}
+
+float popNoise(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  vec2 u = f * f * (3.0 - 2.0 * f);
+  float n00 = popHash(i);
+  float n10 = popHash(i + vec2(1.0, 0.0));
+  float n01 = popHash(i + vec2(0.0, 1.0));
+  float n11 = popHash(i + vec2(1.0, 1.0));
+  return mix(mix(n00, n10, u.x), mix(n01, n11, u.x), u.y);
+}
 
 void main() {
   float angle = radians(uGridAngle);
@@ -92,7 +116,19 @@ void main() {
   vec4 color = texture2D(uScene, point / uInputResolution);
   float coverage = color.a;
   float tone = coverage > 0.0001 ? color.r / coverage : 0.0;
-  gl_FragColor = vec4(tone, 0.0, 0.0, coverage);
+  float reach = 0.5 * min(uInputResolution.x, uInputResolution.y) * uPopReach;
+  float group = max(uPopGroup, 1.0);
+  vec2 groupId = floor(index / group);
+  vec2 groupCenter = (groupId + 0.5) * group - halfGrid;
+  float radial = clamp(uPitch * length(groupCenter) / reach, 0.0, 1.0);
+  float h = popHash(groupId + vec2(17.0, 31.0));
+  float blob = popNoise(groupCenter * uPopNoiseScale + vec2(7.3, 4.1));
+  float base = mix(1.0 - radial, blob, uPopBlob);
+  float rank = mix(base, h, uPopJitter);
+  float stepped = (floor(rank * uPopSteps) + 1.0) / uPopSteps;
+  float cutoff = mix(uPopRange.x, uPopRange.y, clamp(stepped, 0.0, 1.0));
+  float alive = 1.0 - step(cutoff, uProgress);
+  gl_FragColor = vec4(tone, 0.0, 0.0, coverage * alive);
 }")
 
 (defparameter *halftone-fragment-source*
@@ -144,52 +180,6 @@ void main() {
   }
 
   gl_FragColor = vec4(color, 1.0);
-}")
-
-(defparameter *frost-fragment-source*
-  "precision highp float;
-varying vec2 vUv;
-uniform sampler2D uScene;
-uniform vec2 uResolution;
-uniform vec3 uPaper;
-uniform vec3 uInk;
-uniform float uSubject;
-uniform float uAperture;
-uniform float uSoftness;
-uniform float uFeather;
-uniform float uBlurGrow;
-uniform float uBlur;
-uniform float uSheetDensity;
-uniform float uProgress;
-
-float hash(vec2 p) {
-  return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
-}
-
-float ignition(vec2 p) {
-  return fract(52.9829189 * fract(0.06711056 * p.x + 0.00583715 * p.y));
-}
-
-
-
-void main() {
-  vec2 pixel = floor(vUv * uResolution);
-  float radial = length(pixel - uResolution * 0.5);
-  float closing = smoothstep(0.55, 1.0, uProgress);
-  float base = uSubject * uAperture;
-  float radius = base * (1.0 - closing * 1.8);
-  float feather = mix(max(radius * uSoftness, 8.0), base * uFeather, closing);
-  float outside = smoothstep(radius - feather, radius + feather, radial);
-
-  vec4 sharp = texture2D(uScene, vUv);
-  float average = texture2D(uScene, vUv, uBlur * (1.0 + closing * uBlurGrow) * outside).r;
-  float density = (uPaper.r - average) / max(uPaper.r - uInk.r, 0.0001);
-  density = clamp(density * mix(1.0, uSheetDensity, outside), 0.0, 1.0);
-
-  bool softInk = density > ignition(pixel);
-  bool sharpInk = sharp.r < 0.5;
-  bool ink = outside > hash(pixel + 5.3) ? softInk : sharpInk;
-  gl_FragColor = vec4(ink ? uInk : uPaper, 1.0);
 }")
 
 (defparameter *grain-fragment-source*

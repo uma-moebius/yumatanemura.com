@@ -7,7 +7,7 @@
           diffuse 0.55
           fov 0.7853981633974483
           base-distance 5.0
-          camera-spread 0.95
+          camera-spread 0.15
           solid-below 0.03
           rotation (ps:create base-yaw 0.46
                               base-tilt 0.30
@@ -18,14 +18,21 @@
           morph (ps:create lines-start 0.03
                            lines-end 0.22
                            spread-start 0.15
-                           spread-end 0.8
+                           spread-end 0.70
                            shrink 0.07
-                           push 2.2
-                           drift 0.5)
+                           push 1.8
+                           drift 0.45)
           shatter (ps:create jitter 0.8
                              spin 0.6
                              spin-range 1.0
-                             twist-range 3.141592653589793))
+                             twist-range 3.141592653589793)
+          erosion (ps:create start 0.18
+                             end 0.82
+                             duration 0.50
+                             jitter 0.60
+                             release 0.20
+                             shrink 0.40
+                             spin 1.2))
    post (ps:create
          cell-count 128
          grid-angle 45
@@ -33,13 +40,13 @@
          black 0
          white 1
          ragged 1.5
-         dust 0.0025
+         dust 0
          dropout 0.03
-         frost (ps:create aperture 1.05
-                         softness 0.06
-                         feather 0.7
-                         blur 6.0
-                         blur-grow 0.0
-                         sheet-density 0.8)
+         pop-jitter 0.35
+         pop-reach 0.95
+         pop-steps 20
+         pop-group 2
+         pop-blob 0.3
+         pop-noise-scale 0.06
          paper (array 1 1 1)
          ink (array 0.07 0.07 0.09))))

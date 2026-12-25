@@ -147,7 +147,6 @@
                                    time 0
                                    progress progress
                                    velocity 0
-                                   subject (ps:@ description subject)
                                    view-projection (ps:@ description view-projection)
                                    models (ps:@ description models))))))))
 
@@ -196,7 +195,6 @@
                                             time seconds
                                             progress (ps:@ session progress)
                                             velocity (ps:@ session velocity)
-                                            subject (ps:@ description subject)
                                             view-projection (ps:@ description view-projection)
                                             models (ps:@ description models)))))
                (setf (ps:@ session animation) (request-animation-frame frame)))))

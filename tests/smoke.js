@@ -12,6 +12,8 @@ const page = createPage(gl, {
   frames: 3,
 });
 
+page.context.window.scrollY = 800;
+
 vm.runInContext(
   fs.readFileSync(path.join(__dirname, "app-bundle.js"), "utf8"),
   vm.createContext(page.context),
@@ -48,6 +50,27 @@ check(
 check(
   "elements are looked up only during setup",
   page.counts.getElementById === 2,
+);
+check(
+  "scene erosion uniforms are never applied",
+  ["uErodeRange", "uErodeDuration", "uCellHalf", "uCell", "uCellCenter"].every(
+    (name) => (stats.uniformCalls[name] || 0) === 0,
+  ),
+);
+check(
+  "cell pop gate uniforms are applied every frame",
+  stats.uniformCalls.uProgress >= page.frameCount() &&
+    [
+      "uPopRange",
+      "uPopJitter",
+      "uPopReach",
+      "uPopSteps",
+      "uPopGroup",
+      "uPopBlob",
+      "uPopNoiseScale",
+    ].every(
+      (name) => stats.uniformCalls[name] === page.frameCount(),
+    ),
 );
 check("nothing reported an error", page.errors.length === 0);
 

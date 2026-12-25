@@ -10,6 +10,11 @@ const {
   buildCells,
   buildGeometry,
   sceneDescription,
+  sceneParameters,
+  cellModel,
+  cellOnset,
+  cellOnsetScale,
+  cellDecay,
   autoRotation,
   axisAngleQuaternion,
   quaternionMatrix,
@@ -88,8 +93,52 @@ const divisions = scene.divisions;
 const cells = buildCells(divisions, scene.shatter);
 const world = { scene, cells };
 const rotation = (seconds) => autoRotation(seconds, scene.rotation);
+const erosion = scene.erosion;
 
 check("cells = divisions^3", cells.length === divisions ** 3);
+check("frost settings are removed", post.frost === undefined);
+check("paper is pure white", JSON.stringify(post.paper) === "[1,1,1]");
+check("dust is disabled", post.dust === 0);
+check(
+  "erosion range overlaps morph and ends before full scroll",
+  erosion.start >= 0 &&
+    erosion.start < scene.morph.linesEnd &&
+    erosion.start < scene.morph.spreadEnd &&
+    scene.morph.spreadEnd < erosion.end &&
+    erosion.end <= 0.82,
+);
+check(
+  "pop gate settings stay in range",
+  post.popJitter >= 0 && post.popJitter < 0.6 && post.popReach > 0 &&
+    Number.isInteger(post.popSteps) && post.popSteps === 20 &&
+    post.popSteps >= 8 && post.popSteps <= 32 &&
+    Number.isInteger(post.popGroup) && post.popGroup === 2 &&
+    post.popGroup >= 1 &&
+    Number.isFinite(post.popBlob) && post.popBlob === 0.3 &&
+    post.popBlob >= 0 && post.popBlob <= 0.6 &&
+    Number.isFinite(post.popNoiseScale) && post.popNoiseScale === 0.06 &&
+    post.popNoiseScale > 0,
+);
+check(
+  "erosion timing and transforms stay in range",
+  erosion.duration > 0 && erosion.duration < 0.7 &&
+    erosion.jitter > 0 && erosion.jitter < 1 &&
+    erosion.release > 0 && erosion.release <= 1 &&
+    erosion.shrink > 0 && erosion.shrink < 1 &&
+    erosion.spin >= 0,
+);
+check(
+  "scatter stays within the viewport-scale range",
+  scene.cameraSpread >= 0.1 && scene.cameraSpread <= 0.25 &&
+    scene.morph.spreadEnd >= 0.62 && scene.morph.spreadEnd <= 0.75 &&
+    scene.morph.push >= 1.6 && scene.morph.push <= 2.0 &&
+    scene.morph.drift >= 0.35 && scene.morph.drift <= 0.5 &&
+    post.popReach >= 0.85 && post.popReach <= 1.0,
+);
+check(
+  "cells carry a finite phase",
+  cells.every((cell) => Number.isFinite(cell.phase) && cell.phase >= 0 && cell.phase < 1),
+);
 
 const cellMean = [0, 0, 0];
 for (const cell of cells) {
@@ -139,18 +188,20 @@ for (const [width, height] of viewports) {
   }
 }
 
+const solidDescription = sceneDescription(0, 0, 1200, 800, world);
 check(
   "solid cube is a single model",
-  sceneDescription(0, 0, 1200, 800, world).models.length === 1,
+  solidDescription.models.length === 1,
 );
-check(
-  "the subject radius follows the resting cube",
-  sceneDescription(0, 1, 1470, 800, world).subject >
-    sceneDescription(0, 1, 390, 844, world).subject,
-);
+const explodedDescription = sceneDescription(0, 1, 1200, 800, world);
 check(
   "exploded cube is one model per cell",
-  sceneDescription(0, 1, 1200, 800, world).models.length === cells.length,
+  explodedDescription.models.length === cells.length,
+);
+check(
+  "scene description exposes no per-cell shader parameters",
+  solidDescription.cellParams === undefined &&
+    explodedDescription.cellParams === undefined,
 );
 
 const atZero = matrix3(rotation(0));
@@ -212,10 +263,180 @@ check(
   JSON.stringify(cells) === JSON.stringify(rebuilt),
 );
 
+const maxOf = (values) => Math.max(...values);
+const minOf = (values) => Math.min(...values);
+const meanOf = (values) => values.reduce((sum, value) => sum + value, 0) / values.length;
+const onsetScale = cellOnsetScale(cells, divisions, erosion);
+const onsets = cells.map((cell) => cellOnset(cell, divisions, erosion, onsetScale));
+const depthOf = (center) => {
+  const reach = 1 - 1 / divisions;
+  const extent = Math.max(...center.map(Math.abs));
+  return Math.min(1, Math.max(0, 1 - extent / reach));
+};
+const onsetGroups = { outer: [], middle: [], centre: [] };
+cells.forEach((cell, index) => {
+  const depth = depthOf(cell.center);
+  if (depth < 0.25) onsetGroups.outer.push(onsets[index]);
+  else if (depth < 0.75) onsetGroups.middle.push(onsets[index]);
+  else onsetGroups.centre.push(onsets[index]);
+});
+check(
+  "every onset is finite and non-negative",
+  onsets.every((value) => Number.isFinite(value) && value >= 0),
+);
+check(
+  "every cell finishes eroding by full erode",
+  onsets.every((value) => value + erosion.duration <= 1 + 1e-12),
+);
+check(
+  "the last onset is normalized to 1 - duration",
+  close(maxOf(onsets), 1 - erosion.duration, 1e-9) &&
+    close(maxOf(onsets) + erosion.duration, 1, 1e-9) &&
+    maxOf(onsets) + erosion.duration <= 1 + 1e-12,
+);
+check(
+  "onsets are continuous across cells, not grouped by class",
+  new Set(onsets.map((value) => value.toFixed(6))).size > cells.length * 0.8 &&
+    new Set(onsetGroups.outer.map((value) => value.toFixed(6))).size > 10 &&
+    new Set(onsetGroups.middle.map((value) => value.toFixed(6))).size > 3,
+);
+check(
+  "outer and middle onset ranges overlap",
+  maxOf(onsetGroups.outer) > minOf(onsetGroups.middle) &&
+    maxOf(onsetGroups.middle) > minOf(onsetGroups.outer),
+);
+check(
+  "outer cells erode earlier on average than middle cells",
+  meanOf(onsetGroups.outer) < meanOf(onsetGroups.middle),
+);
+check(
+  "middle cells erode earlier on average than the centre",
+  meanOf(onsetGroups.middle) < meanOf(onsetGroups.centre),
+);
+
+check(
+  "cell decay starts at zero and finishes at one",
+  cellDecay(0, 0, erosion.duration) === 0 &&
+    cellDecay(0, 1, erosion.duration) === 1 &&
+    cellDecay(0.5, 0, erosion.duration) === 0 &&
+    cellDecay(0.5, 1, erosion.duration) === 1,
+);
+let decayMonotonic = true;
+let previousDecay = -1;
+for (let index = 0; index <= 100; ++index) {
+  const decay = cellDecay(0.3, index / 100, erosion.duration);
+  decayMonotonic = decayMonotonic && decay >= previousDecay - 1e-12;
+  previousDecay = decay;
+}
+check("cell decay is monotonic in erode", decayMonotonic);
+
+check(
+  "scene erode runs from zero to one",
+  sceneParameters(0, scene, onsetScale).erode === 0 &&
+    sceneParameters(erosion.end, scene, onsetScale).erode === 1,
+);
+check(
+  "all cells are gone by the end of erosion",
+  sceneParameters(erosion.end, scene, onsetScale).erode === 1 &&
+    onsets.every(
+      (onset) =>
+        cellDecay(onset, sceneParameters(erosion.end, scene, onsetScale).erode,
+                  erosion.duration) === 1,
+    ),
+);
+const erodeAt = (progress) => sceneParameters(progress, scene, onsetScale).erode;
+const allGoneAt = (progress) =>
+  onsets.every((onset) =>
+    cellDecay(onset, erodeAt(progress), erosion.duration) === 1,
+  );
+check(
+  "the last cell is still decaying at p = .80",
+  allGoneAt(0.8) === false &&
+    onsets.some((onset) => cellDecay(onset, erodeAt(0.8), erosion.duration) < 1),
+);
+let lastGone = null;
+for (let index = 0; index <= 10000; ++index) {
+  const progress = index / 10000;
+  if (allGoneAt(progress)) {
+    lastGone = progress;
+    break;
+  }
+}
+check(
+  "the last cell disappears near erosion.end",
+  lastGone !== null && Math.abs(lastGone - erosion.end) <= 0.02,
+);
+
+const identityGroup = quaternionMatrix(axisAngleQuaternion([0, 1, 0], 0));
+const progressSteps = [0, 0.1, 0.18, 0.25, 0.35, 0.45, 0.55, 0.65, 0.75, 0.84, 0.9, 1];
+let outwardMonotonic = true;
+let shrinkMonotonic = true;
+let positiveScale = true;
+for (const cell of cells) {
+  let previousDistance = -1;
+  let previousScale = Infinity;
+  for (const progress of progressSteps) {
+    const model = cellModel(cell, identityGroup, sceneParameters(progress, scene, onsetScale));
+    const distance = Math.hypot(model[12], model[13], model[14]);
+    const scale = Math.hypot(model[0], model[1], model[2]);
+    outwardMonotonic = outwardMonotonic && distance >= previousDistance - 1e-9;
+    shrinkMonotonic = shrinkMonotonic && scale <= previousScale + 1e-6;
+    positiveScale = positiveScale && scale > 0;
+    previousDistance = distance;
+    previousScale = scale;
+  }
+}
+check("cells drift outward monotonically while eroding", outwardMonotonic);
+check("cells shrink monotonically while eroding", shrinkMonotonic);
+check("cells keep a positive size", positiveScale);
+
+const bundle = fs.readFileSync(path.join(__dirname, "..", "public", "scene.js"), "utf8");
+check(
+  "scene shader keeps lighting without erosion or discard",
+  bundle.includes("uLightDirection") &&
+    !bundle.includes("discard") &&
+    !bundle.includes("vLocal") &&
+    !bundle.includes("hash3") &&
+    !bundle.includes("uErodeRange") &&
+    !bundle.includes("uErodeDuration") &&
+    !bundle.includes("uCell"),
+);
+check(
+  "cell shader pops whole dots in stepped beats",
+  bundle.includes("uniform float uPopSteps;") &&
+    bundle.includes("float stepped = (floor(rank * uPopSteps) + 1.0) / uPopSteps;") &&
+    bundle.includes("float cutoff = mix(uPopRange.x, uPopRange.y, clamp(stepped, 0.0, 1.0));") &&
+    bundle.includes("float alive = 1.0 - step(cutoff, uProgress)") &&
+    bundle.includes("coverage * alive"),
+);
+
 const pitch = pitchFor(1200, post.cellCount);
 check(
+  "cell shader pops dots in square groups",
+  bundle.includes("uniform float uPopGroup;") &&
+    bundle.includes("float group = max(uPopGroup, 1.0);") &&
+    bundle.includes("vec2 groupId = floor(index / group);") &&
+    bundle.includes("vec2 groupCenter = (groupId + 0.5) * group - halfGrid;") &&
+    bundle.includes("float radial = clamp(uPitch * length(groupCenter) / reach, 0.0, 1.0);") &&
+    bundle.includes("float h = popHash(groupId + vec2(17.0, 31.0));") &&
+    !bundle.includes("float radial = clamp(uPitch * length(q) / reach, 0.0, 1.0);"),
+);
+
+check(
+  "cell shader mixes low frequency blob into pop rank",
+  bundle.includes("uniform float uPopBlob;") &&
+    bundle.includes("uniform float uPopNoiseScale;") &&
+    bundle.includes("float popNoise(vec2 p)") &&
+    bundle.includes("vec2 u = f * f * (3.0 - 2.0 * f);") &&
+    bundle.includes("float blob = popNoise(groupCenter * uPopNoiseScale + vec2(7.3, 4.1));") &&
+    bundle.includes("float base = mix(1.0 - radial, blob, uPopBlob);") &&
+    bundle.includes("float rank = mix(base, h, uPopJitter);"),
+);
+
+check(
   "pitch follows the configured cell count",
-  pitch === Math.max(1, Math.floor(1200 / post.cellCount + 0.5)),
+  pitch === Math.max(1, Math.floor(1200 / post.cellCount + 0.5)) &&
+    pitchFor(780, post.cellCount) === 6,
 );
 
 for (const [ratio, expected] of [
@@ -267,7 +488,7 @@ check(
 );
 
 const passes = halftonePasses(settings);
-check("halftone pipeline has six passes", passes.length === 6);
+check("halftone pipeline has five passes", passes.length === 5);
 check(
   "halftone starts with a full-resolution tone pass",
   passes[0].stage.kind === "ratio" && passes[0].stage.ratio === 1,
@@ -277,10 +498,7 @@ check(
   passes[3].stage.kind === "ratio" && passes[3].stage.ratio === 1,
 );
 check("halftone averages into a grid stage", passes[2].stage.kind === "grid");
-check(
-  "the dot pass keeps mipmaps so the frost can read its density",
-  passes[3].mipmaps === true,
-);
+check("no pass needs mipmaps", passes.every((pass) => !pass.mipmaps));
 check(
   "blur passes run along both axes",
   JSON.stringify(passes[0].uniforms.uDirection) === "[1,0]" &&
@@ -301,23 +519,27 @@ check(
     passes[3].uniforms.uGridAngle === post.gridAngle,
 );
 check(
-  "only the vertical tone pass feeds mipmaps",
-  !passes[0].mipmaps && passes[1].mipmaps,
-);
-check(
-  "frost sits between the dots and the grain",
-  passes[4].stage.kind === "ratio" &&
-    passes[4].uniforms.uAperture === post.frost.aperture &&
-    passes[4].uniforms.uBlur === post.frost.blur &&
-    passes[4].uniforms.uSheetDensity === post.frost.sheetDensity,
+  "cell pass carries its grid angle and pop gate",
+  passes[2].uniforms.uGridAngle === post.gridAngle &&
+    JSON.stringify(passes[2].uniforms.uPopRange) === "[0.18,0.82]" &&
+    JSON.stringify(passes[2].uniforms.uPopRange) ===
+      JSON.stringify([erosion.start, erosion.end]) &&
+    passes[2].uniforms.uPopJitter === post.popJitter &&
+    passes[2].uniforms.uPopReach === post.popReach &&
+    passes[2].uniforms.uPopSteps === post.popSteps &&
+    passes[2].uniforms.uPopGroup === post.popGroup &&
+    passes[2].uniforms.uPopBlob === post.popBlob &&
+    passes[2].uniforms.uPopNoiseScale === post.popNoiseScale,
 );
 check(
   "grain runs last and keeps the two-colour palette",
-  passes[5].uniforms.uRagged === post.ragged &&
-    passes[5].uniforms.uDust === post.dust &&
-    passes[5].uniforms.uDropout === post.dropout &&
-    passes[5].uniforms.uPaper === post.paper &&
-    passes[5].uniforms.uInk === post.ink,
+  passes[4].stage.kind === "ratio" &&
+    passes[4].stage.ratio === 1 &&
+    passes[4].uniforms.uRagged === post.ragged &&
+    passes[4].uniforms.uDust === post.dust &&
+    passes[4].uniforms.uDropout === post.dropout &&
+    passes[4].uniforms.uPaper === post.paper &&
+    passes[4].uniforms.uInk === post.ink,
 );
 
 if (failures > 0) {

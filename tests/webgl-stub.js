@@ -1,11 +1,27 @@
 function createGL() {
-  const stats = { draws: 0, uniforms: 0, frames: 0 };
+  const stats = { draws: 0, uniforms: 0, frames: 0, uniformCalls: {} };
   const constants = {
     COMPILE_STATUS: 1,
     LINK_STATUS: 2,
     ACTIVE_UNIFORMS: 3,
     MAX_SAMPLES: 4,
     FRAMEBUFFER_COMPLETE: 5,
+    FLOAT: 10,
+    FLOAT_VEC2: 11,
+    FLOAT_VEC3: 12,
+    FLOAT_VEC4: 13,
+    INT: 14,
+    BOOL: 15,
+    SAMPLER_2D: 16,
+  };
+  const uniformTypes = {
+    float: "FLOAT",
+    vec2: "FLOAT_VEC2",
+    vec3: "FLOAT_VEC3",
+    vec4: "FLOAT_VEC4",
+    int: "INT",
+    bool: "BOOL",
+    sampler2D: "SAMPLER_2D",
   };
 
   const gl = new Proxy(constants, {
@@ -15,16 +31,50 @@ function createGL() {
       if (/^[A-Z0-9_]+$/.test(property)) return 100;
       switch (property) {
         case "getShaderParameter":
+          return () => true;
         case "getProgramParameter":
           return (program, name) => {
-            if (name === constants.ACTIVE_UNIFORMS) return 0;
+            if (name === constants.ACTIVE_UNIFORMS) {
+              return program && program.uniforms ? program.uniforms.length : 0;
+            }
             if (name === constants.MAX_SAMPLES) return 4;
             return true;
           };
+        case "createShader":
+          return () => ({ source: "" });
+        case "shaderSource":
+          return (shader, source) => {
+            shader.source = source;
+          };
+        case "createProgram":
+          return () => ({ shaders: [], uniforms: [] });
+        case "attachShader":
+          return (program, shader) => {
+            program.shaders.push(shader);
+          };
+        case "linkProgram":
+          return (program) => {
+            const names = new Set();
+            const uniforms = [];
+            for (const shader of program.shaders) {
+              const pattern =
+                /\buniform\s+(float|vec2|vec3|vec4|int|bool|sampler2D)\s+(\w+)\s*;/g;
+              let match;
+              while ((match = pattern.exec(shader.source))) {
+                if (names.has(match[2])) continue;
+                names.add(match[2]);
+                uniforms.push({
+                  name: match[2],
+                  type: constants[uniformTypes[match[1]]],
+                });
+              }
+            }
+            program.uniforms = uniforms;
+          };
         case "getUniformLocation":
-          return () => ({});
+          return (program, name) => ({ name });
         case "getActiveUniform":
-          return () => ({ name: "uScene", type: 100 });
+          return (program, index) => program.uniforms[index];
         case "getAttribLocation":
           return () => 0;
         case "checkFramebufferStatus":
@@ -39,8 +89,12 @@ function createGL() {
         case "uniform3fv":
         case "uniform4fv":
         case "uniformMatrix4fv":
-          return () => {
+          return (location) => {
             stats.uniforms += 1;
+            if (location && location.name) {
+              stats.uniformCalls[location.name] =
+                (stats.uniformCalls[location.name] || 0) + 1;
+            }
           };
         case "drawArrays":
         case "drawElements":
