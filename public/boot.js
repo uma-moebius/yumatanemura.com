@@ -310,6 +310,123 @@ function setupAboutCover() {
 
 setupAboutCover();
 
+function setupWorks() {
+  if (typeof window === "undefined" || typeof document === "undefined") return;
+  if (
+    typeof window.matchMedia !== "function" ||
+    typeof window.addEventListener !== "function"
+  ) {
+    return;
+  }
+  const root = document.documentElement;
+  const works = document.getElementById("works");
+  const text = document.getElementById("works-look-text");
+  const cursor = document.getElementById("works-look-cursor");
+  if (
+    !root ||
+    !root.classList ||
+    !works ||
+    !text ||
+    !cursor ||
+    typeof works.getBoundingClientRect !== "function"
+  ) {
+    return;
+  }
+  const query = window.matchMedia("(prefers-reduced-motion: reduce)");
+  if (!query || typeof query.matches !== "boolean") return;
+
+  const WORD = "Look.";
+  const LEAD = 130;
+  const INTERVAL = 60;
+  const BLINK = 500;
+  let active = false;
+  let run = 0;
+  let timers = [];
+  let cursorTimer = 0;
+
+  function clearTimers() {
+    for (const id of timers) window.clearTimeout(id);
+    timers = [];
+  }
+
+  function paint(count) {
+    text.textContent = WORD.slice(0, count);
+    cursor.classList.add("is-typing");
+    window.clearTimeout(cursorTimer);
+    cursorTimer = window.setTimeout(
+      () => cursor.classList.remove("is-typing"),
+      BLINK,
+    );
+  }
+
+  function stop() {
+    run += 1;
+    clearTimers();
+    window.clearTimeout(cursorTimer);
+    cursor.classList.remove("is-typing");
+  }
+
+  function reset() {
+    stop();
+    text.textContent = "";
+  }
+
+  function showStatic() {
+    stop();
+    text.textContent = WORD;
+  }
+
+  function startTyping() {
+    stop();
+    const id = ++run;
+    paint(0);
+    for (let i = 1; i <= WORD.length; i += 1) {
+      timers.push(
+        window.setTimeout(() => {
+          if (id === run) paint(i);
+        }, LEAD + (i - 1) * INTERVAL),
+      );
+    }
+  }
+
+  function sync() {
+    if (query.matches) {
+      if (active) {
+        active = false;
+        root.classList.remove("works-active");
+      }
+      showStatic();
+      return;
+    }
+    const worksActive = works.getBoundingClientRect().top <= 0.75;
+    if (worksActive === active) return;
+    active = worksActive;
+    root.classList.toggle("works-active", active);
+    if (active) {
+      startTyping();
+    } else {
+      reset();
+    }
+  }
+
+  window.addEventListener("scroll", sync, { passive: true });
+  window.addEventListener("resize", sync);
+  if (typeof query.addEventListener === "function") {
+    query.addEventListener("change", sync);
+  } else if (typeof query.addListener === "function") {
+    query.addListener(sync);
+  }
+
+  root.classList.add("works-ready");
+  if (query.matches) {
+    showStatic();
+    return;
+  }
+  reset();
+  sync();
+}
+setupWorks();
+
 function setupHello() {
   if (typeof window === "undefined" || typeof document === "undefined") return;
   if (
@@ -323,6 +440,8 @@ function setupHello() {
   const text = document.getElementById("hello-text");
   const cursor = document.getElementById("hello-cursor");
   const scene = document.getElementById("scene-spacer");
+  const works = document.getElementById("works");
+  const root = document.documentElement;
   if (!hello || !line || !text || !cursor || !scene) return;
   const query = window.matchMedia("(prefers-reduced-motion: reduce)");
   if (!query || typeof query.matches !== "boolean") return;
@@ -333,6 +452,7 @@ function setupHello() {
   const INTERVAL = 60;
   const BLINK = 500;
   const WIPE = 0.6;
+  const ABOUT_EXIT = 0.45;
   // same halftone rules as setupAboutCover
   const BAND = 0.26;
   const POP_STEPS = 20;
@@ -379,8 +499,9 @@ function setupHello() {
     line.style.maskImage = "";
   }
 
-  // Clip the line with the same white halftone dots the cover erodes.
-  function updateMask(wipeT) {
+  // Clip the line with the same white halftone dots the cover shows.
+  // progress is the dot field's own 0..1 (1-exitT when reverse is true).
+  function updateMask(progress, reverse) {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const W = window.innerWidth || 1;
     const H = window.innerHeight || 1;
@@ -424,27 +545,28 @@ function setupHello() {
         const gX = cx0 + pitch * (c * gcx - s * gcy);
         const gY = cy0 + pitch * (s * gcx + c * gcy);
         const vertical = Math.max(0, Math.min(1, gY / Hd));
+        const order = reverse ? 1 - vertical : vertical;
         const blob = popNoise(
           gcx * NOISE_SCALE + 7.3,
           gcy * NOISE_SCALE + 4.1,
         );
         const h = popHash(gx + 17, gy + 31);
-        const envelope = 4 * vertical * (1 - vertical);
+        const envelope = 4 * order * (1 - order);
         const rank = Math.max(
           0,
           Math.min(
             1,
-            vertical +
+            order +
               envelope *
                 ((blob * 2 - 1) * BLOB_WEIGHT + (h * 2 - 1) * JITTER_WEIGHT),
           ),
         );
         const stepped = (Math.floor(rank * POP_STEPS) + 1) / POP_STEPS;
         const cutoff = (stepped + BAND) / (1 + BAND);
-        if (wipeT >= cutoff) continue;
+        if (progress >= cutoff) continue;
         const edge = Math.max(
           0,
-          Math.min(1, ((cutoff - wipeT) * (1 + BAND)) / BAND),
+          Math.min(1, ((cutoff - progress) * (1 + BAND)) / BAND),
         );
         const edgeStep = Math.floor(edge * SHRINK_STEPS) / SHRINK_STEPS;
         const radius = radiusCurve(edgeStep) * pitch;
@@ -504,6 +626,11 @@ function setupHello() {
     timers = [];
   }
 
+  function clearClip() {
+    hello.style.clipPath = "";
+    hello.style.webkitClipPath = "";
+  }
+
   function paint(count) {
     if (count !== shown) {
       shown = count;
@@ -526,6 +653,7 @@ function setupHello() {
     text.textContent = "";
     cursor.classList.remove("is-typing");
     clearMask();
+    clearClip();
   }
 
   function start() {
@@ -543,29 +671,67 @@ function setupHello() {
     }
   }
 
+  function showFullHello() {
+    run += 1;
+    clearTimers();
+    window.clearTimeout(cursorTimer);
+    started = true;
+    shown = WORD.length;
+    text.textContent = WORD;
+    cursor.classList.remove("is-typing");
+  }
+
   function sync() {
     if (query.matches) {
-      if (started || shown !== -1) reset();
+      if (started || shown !== -1 || !hello.hidden) reset();
       hello.hidden = true;
       clearMask();
+      clearClip();
       return;
     }
     const height = window.innerHeight || 1;
     const length = Math.max(1, scene.offsetHeight - height);
     const raw = Math.max(0, (window.scrollY || 0) / length);
+    const worksReady = root.classList.contains("works-ready");
+    const worksTop = works && typeof works.getBoundingClientRect === "function"
+      ? works.getBoundingClientRect().top
+      : Infinity;
+
+    if (worksReady && worksTop <= 0.75) {
+      if (started || shown !== -1) reset();
+      hello.hidden = true;
+      clearMask();
+      clearClip();
+      return;
+    }
 
     if (raw < START) {
       if (started || shown !== -1) reset();
       hello.hidden = true;
       clearMask();
+      clearClip();
       return;
     }
     if (raw < 1) {
       if (!started) start();
       hello.hidden = false;
       clearMask();
+      clearClip();
       return;
     }
+
+    const exitDist = height * ABOUT_EXIT;
+    if (worksReady && worksTop > 0.75 && worksTop < exitDist) {
+      if (!started || shown !== WORD.length) showFullHello();
+      clearClip();
+      hello.hidden = false;
+      const exitT = Math.max(0, Math.min(1, 1 - worksTop / exitDist));
+      const count = updateMask(1 - exitT, true);
+      if (count === 0) hello.hidden = true;
+      return;
+    }
+
+    clearClip();
     if (!started) {
       hello.hidden = true;
       clearMask();
@@ -583,7 +749,7 @@ function setupHello() {
       return;
     }
     hello.hidden = false;
-    const count = updateMask(wipeT);
+    const count = updateMask(wipeT, false);
     if (count === 0) hello.hidden = true;
   }
 

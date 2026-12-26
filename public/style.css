@@ -187,8 +187,143 @@ html.about-ready .about-stage {
 
 .works {
   position: relative;
-  min-height: 100dvh;
+  z-index: 0;
   background: #fff;
+}
+
+.works__entry {
+  display: grid;
+  place-items: center;
+  min-height: 100dvh;
+  padding: 12px;
+}
+
+.works__look {
+  margin: 0;
+  color: var(--ink);
+  font-family: ui-monospace, "SF Mono", "SFMono-Regular", Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+  font-size: clamp(24px, 2.8vw, 40px);
+  font-weight: 400;
+  line-height: 1;
+  font-variant-ligatures: none;
+  user-select: none;
+}
+
+.works__look-row {
+  display: flex;
+  align-items: center;
+  width: 6ch;
+  height: 1.2em;
+  white-space: pre;
+}
+
+.works__look-text {
+  display: block;
+  flex: none;
+  white-space: pre;
+}
+
+.works__look-cursor {
+  display: block;
+  flex: none;
+  width: 1ch;
+  height: 1.12em;
+  background: currentColor;
+  animation: hello-blink 1.06s steps(1) infinite;
+}
+
+.works__look-cursor.is-typing {
+  animation: none;
+}
+
+.works__wall-wrap {
+  display: flex;
+  justify-content: center;
+  padding: 2dvh 12px 22dvh;
+}
+
+.works__wall {
+  position: relative;
+  width: min(1020px, calc(100vw - 24px));
+  aspect-ratio: 1200 / 1830;
+}
+
+.works__piece {
+  position: absolute;
+  margin: 0;
+  line-height: 0;
+}
+
+.works__piece img {
+  display: block;
+  width: 100%;
+  height: auto;
+  user-select: none;
+  -webkit-user-drag: none;
+  -webkit-touch-callout: none;
+}
+
+/* Desktop salon wall (design space 1200 × 1830) */
+.works__piece--07 { left: 2.5%; top: 2.1858%; width: 32.5%; }
+.works__piece--01 { left: 35.8333%; top: 1.3115%; width: 20.0%; }
+.works__piece--06 { left: 56.6667%; top: 1.3115%; width: 16.6667%; }
+.works__piece--rails { left: 74.1667%; top: 1.6393%; width: 25.0%; }
+.works__piece--05 { left: 2.5%; top: 18.7432%; width: 16.6667%; }
+.works__piece--04 { left: 20.0%; top: 19.6175%; width: 15.8333%; }
+.works__piece--02 { left: 36.6667%; top: 19.6175%; width: 30.0%; }
+.works__piece--08 { left: 67.5%; top: 24.0437%; width: 27.5%; }
+.works__piece--light { left: 70.8333%; top: 38.1421%; width: 26.6667%; }
+.works__piece--03 { left: 13.3333%; top: 34.5355%; width: 22.5%; }
+.works__piece--moth { left: 45.0%; top: 48.9071%; width: 21.6667%; }
+.works__piece--s8 { left: 2.5%; top: 54.7541%; width: 23.3333%; }
+.works__piece--s1 { left: 26.6667%; top: 60.1093%; width: 25.0%; }
+.works__piece--s2 { left: 52.5%; top: 60.1093%; width: 30.0%; }
+.works__piece--s7 { left: 83.3333%; top: 51.8033%; width: 15.8333%; }
+.works__piece--s6 { left: 83.3333%; top: 62.7322%; width: 15.8333%; }
+.works__piece--s5 { left: 2.5%; top: 77.4863%; width: 23.3333%; }
+.works__piece--s4 { left: 26.6667%; top: 80.4918%; width: 27.5%; }
+.works__piece--s3 { left: 55.0%; top: 80.3279%; width: 25.0%; }
+
+@media (max-width: 760px) {
+  .works__look {
+    font-size: clamp(22px, 7.5vw, 34px);
+  }
+
+  .works__wall-wrap {
+    padding: 0 12px 16dvh;
+  }
+
+  .works__wall {
+    width: calc(100vw - 24px);
+    aspect-ratio: 350 / 1530;
+  }
+
+  /* Mobile salon wall (design space 350 × 1530) */
+  .works__piece--07 { left: 2.2857%; top: 1.5686%; width: 54.2857%; }
+  .works__piece--01 { left: 64.5714%; top: 0.9150%; width: 35.4286%; }
+  .works__piece--06 { left: 2.2857%; top: 11.5359%; width: 30.2857%; }
+  .works__piece--05 { left: 34.2857%; top: 12.4183%; width: 31.4286%; }
+  .works__piece--04 { left: 68.5714%; top: 12.4183%; width: 29.1429%; }
+  .works__piece--03 { left: 2.2857%; top: 23.1373%; width: 54.2857%; }
+  .works__piece--02 { left: 58.8571%; top: 23.1373%; width: 41.1429%; }
+  .works__piece--rails { left: 64.0%; top: 37.5163%; width: 36.0%; }
+  .works__piece--08 { left: 2.2857%; top: 40.3268%; width: 54.2857%; }
+  .works__piece--light { left: 2.2857%; top: 50.2941%; width: 42.8571%; }
+  .works__piece--moth { left: 48.0%; top: 50.2941%; width: 37.1429%; }
+  .works__piece--s8 { left: 2.2857%; top: 58.3007%; width: 40.0%; }
+  .works__piece--s1 { left: 45.1429%; top: 58.1699%; width: 48.5714%; }
+  .works__piece--s2 { left: 2.2857%; top: 72.2222%; width: 40.0%; }
+  .works__piece--s3 { left: 45.1429%; top: 72.2614%; width: 42.8571%; }
+  .works__piece--s7 { left: 2.2857%; top: 82.6797%; width: 30.8571%; }
+  .works__piece--s6 { left: 35.4286%; top: 82.6797%; width: 30.8571%; }
+  .works__piece--s4 { left: 68.5714%; top: 82.6797%; width: 30.8571%; }
+  .works__piece--s5 { left: 68.5714%; top: 90.3922%; width: 29.1429%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .works__look-cursor {
+    animation: none;
+  }
 }
 
 html.about-ready:not(.about-pinned):not(.about-revealed) .about {
