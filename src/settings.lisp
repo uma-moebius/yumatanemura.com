@@ -37,9 +37,9 @@
          blur-radius 0.35
          black 0
          white 1
-         ragged 1.5
+         ragged 0
          dust 0
-         dropout 0.03
+         dropout 0
          pop-jitter 0.35
          pop-reach 0.95
          pop-steps 20
