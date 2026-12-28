@@ -10,3 +10,4 @@
 
 (write-bundle "bundle.js" *model-sources*)
 (write-bundle "app-bundle.js" *sources*)
+(write-bundle "boot-bundle.js" *boot-model-sources*)

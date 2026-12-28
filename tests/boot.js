@@ -40,10 +40,15 @@ const context = {
   },
 };
 
-vm.runInContext(
-  fs.readFileSync(path.join(__dirname, "..", "public", "boot.js"), "utf8"),
-  vm.createContext(context),
-);
+const publicDirectory = path.join(__dirname, "..", "public");
+const bootPath = path.join(publicDirectory, "boot.js");
+
+function runBoot(context) {
+  const sandbox = vm.createContext(context);
+  vm.runInContext(fs.readFileSync(bootPath, "utf8"), sandbox);
+}
+
+runBoot(context);
 
 let failures = 0;
 
@@ -57,10 +62,59 @@ function check(name, condition) {
 }
 
 check(
-  "start is called with key/value arguments",
-  startArguments &&
-    startArguments[0] === "progress-element" &&
-    startArguments[1] === "scene-spacer",
+  "start is called without arguments",
+  Array.isArray(startArguments) && startArguments.length === 0,
+);
+const pageHtml = fs.readFileSync(path.join(publicDirectory, "index.html"), "utf8");
+const scriptSources = [...pageHtml.matchAll(/<script src="([^"]+)"><\/script>/g)].map(
+  (match) => match[1],
+);
+check(
+  "the page loads only the generated scene and boot scripts in order",
+  JSON.stringify(scriptSources) === JSON.stringify(["/scene.js", "/boot.js"]),
+);
+const publicScripts = fs
+  .readdirSync(publicDirectory)
+  .filter((name) => name.endsWith(".js"))
+  .sort();
+check(
+  "public ships only the generated scene and boot scripts",
+  JSON.stringify(publicScripts) === JSON.stringify(["boot.js", "scene.js"]),
+);
+check(
+  "the generated boot script owns the cover, media, hello and wheel setups",
+  typeof context.setupAboutCover === "function" &&
+    typeof context.setupMedia === "function" &&
+    typeof context.setupHello === "function" &&
+    typeof context.setupWheelScroll === "function",
+);
+const generatedBoot = fs.readFileSync(bootPath, "utf8");
+for (const name of ["setupAboutCover", "setupMedia", "setupHello", "setupWheelScroll"]) {
+  check(
+    name + " is defined and invoked once in generated boot",
+    (generatedBoot.match(new RegExp("function " + name + "\\(", "g")) || []).length === 1 &&
+      (generatedBoot.match(new RegExp("^" + name + "\\(\\);$", "gm")) || []).length === 1,
+  );
+}
+const invocationOrder = [
+  ["start", generatedBoot.indexOf("start();")],
+  ["nav", generatedBoot.indexOf("document.querySelectorAll('[data-page]')")],
+  ["cover", generatedBoot.indexOf("setupAboutCover();")],
+  ["media", generatedBoot.indexOf("setupMedia();")],
+  ["hello", generatedBoot.indexOf("setupHello();")],
+  ["wheel", generatedBoot.indexOf("setupWheelScroll();")],
+];
+check(
+  "the generated boot invokes start, nav, cover, media, hello and wheel in order",
+  invocationOrder.every(([, position]) => position >= 0) &&
+    invocationOrder.every(
+      ([, position], index) => index === 0 || position > invocationOrder[index - 1][1],
+    ),
+);
+check(
+  "media setup is invoked before hello setup",
+  generatedBoot.indexOf("setupMedia();") >= 0 &&
+    generatedBoot.indexOf("setupMedia();") < generatedBoot.indexOf("setupHello();"),
 );
 check("about is observed", observed === about);
 check(
@@ -101,10 +155,7 @@ const nullContext = {
 };
 
 try {
-  vm.runInContext(
-    fs.readFileSync(path.join(__dirname, "..", "public", "boot.js"), "utf8"),
-    vm.createContext(nullContext),
-  );
+  runBoot(nullContext);
   check("missing about is ignored", true);
 } catch (error) {
   console.error(error);

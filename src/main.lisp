@@ -79,9 +79,9 @@
     (write-sequence body stream))
   (finish-output stream))
 
-(defun serve-script (stream method)
+(defun serve-script (stream method sources)
   (respond stream "200 OK" "text/javascript; charset=utf-8"
-           (octets (bundle-source))
+           (octets (bundle-source sources))
            :head (string= method "HEAD")))
 
 (defun serve-file (stream method file)
@@ -110,7 +110,9 @@
                             "text/plain; charset=utf-8"
                             (octets "Method Not Allowed")))
                   ((string= path "/scene.js")
-                   (serve-script stream method))
+                   (serve-script stream method *sources*))
+                  ((string= path "/boot.js")
+                   (serve-script stream method *boot-sources*))
                   ((null file)
                    (respond stream "404 Not Found" "text/plain; charset=utf-8"
                             (octets "Not Found")))

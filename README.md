@@ -32,7 +32,7 @@ make run
 make build
 ```
 
-`public/scene.js` を生成する。コミット対象の生成物なので、`src/` を変更したら実行する。
+`public/scene.js` と `public/boot.js` を生成する。コミット対象の生成物なので、`src/` を変更したら実行する。
 
 ## テスト
 

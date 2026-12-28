@@ -73,7 +73,8 @@ void main() {
 }")
 
 (defparameter *cell-fragment-source*
-  "precision highp float;
+  (glsl
+   "precision highp float;
 varying vec2 vUv;
 uniform sampler2D uScene;
 uniform vec2 uResolution;
@@ -89,20 +90,13 @@ uniform float uPopGroup;
 uniform float uPopBlob;
 uniform float uPopNoiseScale;
 
-float popHash(vec2 p) {
-  return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
-}
+"
+   *pop-hash-source*
+   "
 
-float popNoise(vec2 p) {
-  vec2 i = floor(p);
-  vec2 f = fract(p);
-  vec2 u = f * f * (3.0 - 2.0 * f);
-  float n00 = popHash(i);
-  float n10 = popHash(i + vec2(1.0, 0.0));
-  float n01 = popHash(i + vec2(0.0, 1.0));
-  float n11 = popHash(i + vec2(1.0, 1.0));
-  return mix(mix(n00, n10, u.x), mix(n01, n11, u.x), u.y);
-}
+"
+   *pop-noise-source*
+   "
 
 void main() {
   float angle = radians(uGridAngle);
@@ -129,10 +123,11 @@ void main() {
   float cutoff = mix(uPopRange.x, uPopRange.y, clamp(stepped, 0.0, 1.0));
   float alive = 1.0 - step(cutoff, uProgress);
   gl_FragColor = vec4(tone, 0.0, 0.0, coverage * alive);
-}")
+}"))
 
 (defparameter *halftone-fragment-source*
-  "precision highp float;
+  (glsl
+   "precision highp float;
 varying vec2 vUv;
 uniform sampler2D uScene;
 uniform vec2 uResolution;
@@ -142,13 +137,9 @@ uniform float uGridAngle;
 uniform vec3 uPaper;
 uniform vec3 uInk;
 
-float radiusCurve(float darkness) {
-  float d = clamp(darkness, 0.0, 1.0);
-  float coefficient = d < 0.70
-    ? 0.5
-    : mix(0.5, 0.7071, smoothstep(0.70, 1.0, d));
-  return coefficient * sqrt(d);
-}
+"
+   (radius-curve-source "0.7071")
+   "
 
 void main() {
   vec2 screen = uResolution;
@@ -180,7 +171,7 @@ void main() {
   }
 
   gl_FragColor = vec4(color, 1.0);
-}")
+}"))
 
 (defparameter *grain-fragment-source*
   "precision highp float;
