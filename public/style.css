@@ -112,7 +112,6 @@ canvas.is-dragging {
 .corner--tl { top: var(--edge); left: var(--edge); }
 .corner--tr { top: var(--edge); right: var(--edge); align-items: flex-end; text-align: right; }
 .corner--bl { bottom: var(--edge); left: var(--edge); }
-.corner--br { bottom: var(--edge); right: var(--edge); align-items: flex-end; }
 
 .label,
 .index__item,
@@ -134,6 +133,20 @@ canvas.is-dragging {
   opacity: 0.55;
 }
 
+.site-title {
+  position: absolute;
+  top: max(12px, calc(var(--edge) * 0.5));
+  left: 50%;
+  z-index: 2;
+  transform: translateX(-50%);
+  padding-left: 0.24em; /* Balance trailing letter-spacing so the text sits centered. */
+  white-space: nowrap;
+  pointer-events: none;
+  color: #fff;
+  text-transform: none;
+  mix-blend-mode: difference;
+}
+
 .name {
   margin: 0;
   font-family: var(--serif);
@@ -152,8 +165,7 @@ canvas.is-dragging {
   opacity: 0.6;
 }
 
-.index,
-.links {
+.index {
   pointer-events: auto;
 }
 
@@ -386,6 +398,7 @@ html.about-ready:not(.about-pinned):not(.about-revealed) .about-stage {
 }
 
 .about__portrait {
+  position: relative;
   width: min(23vw, 36dvh);
   margin: 0;
 }
@@ -397,6 +410,56 @@ html.about-ready:not(.about-pinned):not(.about-revealed) .about-stage {
   -webkit-user-drag: none;
   user-select: none;
   -webkit-touch-callout: none;
+}
+
+.about__meta,
+.footer__copyright {
+  font-family: ui-monospace, "SF Mono", Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+  font-variant-ligatures: none;
+}
+
+.about__meta {
+  position: absolute;
+  top: calc(100% + clamp(12px, 2.4dvh, 22px));
+  left: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 9px;
+  width: max-content;
+  max-width: calc(100vw - 2 * var(--edge));
+  transform: translateX(-50%);
+  line-height: 1.2;
+  text-align: center;
+}
+
+.about__name {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: 0.12em;
+  opacity: 0.9;
+}
+
+.about__links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 18px;
+  pointer-events: auto;
+}
+
+.about__links .link {
+  font-family: inherit;
+  font-size: 10px;
+  letter-spacing: 0.05em;
+  text-transform: none;
+  opacity: 0.6;
+}
+
+.about__links .link:hover,
+.about__links .link:focus-visible {
+  opacity: 0.9;
 }
 
 html.about-pinned .about {
@@ -493,9 +556,22 @@ html.about-pinned .about {
   }
 }
 
+.footer__copyright {
+  position: relative;
+  z-index: 1;
+  margin: 0;
+  padding: 0 var(--edge) var(--edge);
+  background: #fff;
+  font-size: 10px;
+  line-height: 1.6;
+  letter-spacing: 0.08em;
+  text-align: center;
+  opacity: 0.6;
+}
+
 /* Temporary: hide all copy while the visual is being shaped. */
-header,
-footer,
+header .corner,
+footer .corner,
 .drag-hint {
   display: none;
 }
