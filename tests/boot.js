@@ -2,7 +2,7 @@ const fs = require("fs");
 const path = require("path");
 const vm = require("vm");
 
-const pages = ["home", "about", "works"];
+const pages = ["home", "about", "media"];
 const state = {};
 const items = pages.map((page) => ({
   dataset: { page },

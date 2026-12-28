@@ -258,7 +258,7 @@ function setupAboutCover() {
     const height = window.innerHeight || 1;
     const pin = height * ABOUT_PIN;
     const top = rect.top;
-    const next = document.getElementById("works");
+    const next = document.getElementById("media");
     const nextTop = next ? next.getBoundingClientRect().top : Infinity;
 
     if (nextTop <= 0.75) {
@@ -310,7 +310,7 @@ function setupAboutCover() {
 
 setupAboutCover();
 
-function setupWorks() {
+function setupMedia() {
   if (typeof window === "undefined" || typeof document === "undefined") return;
   if (
     typeof window.matchMedia !== "function" ||
@@ -319,16 +319,16 @@ function setupWorks() {
     return;
   }
   const root = document.documentElement;
-  const works = document.getElementById("works");
-  const text = document.getElementById("works-look-text");
-  const cursor = document.getElementById("works-look-cursor");
+  const media = document.getElementById("media");
+  const text = document.getElementById("media-look-text");
+  const cursor = document.getElementById("media-look-cursor");
   if (
     !root ||
     !root.classList ||
-    !works ||
+    !media ||
     !text ||
     !cursor ||
-    typeof works.getBoundingClientRect !== "function"
+    typeof media.getBoundingClientRect !== "function"
   ) {
     return;
   }
@@ -393,15 +393,15 @@ function setupWorks() {
     if (query.matches) {
       if (active) {
         active = false;
-        root.classList.remove("works-active");
+        root.classList.remove("media-active");
       }
       showStatic();
       return;
     }
-    const worksActive = works.getBoundingClientRect().top <= 0.75;
-    if (worksActive === active) return;
-    active = worksActive;
-    root.classList.toggle("works-active", active);
+    const mediaActive = media.getBoundingClientRect().top <= 0.75;
+    if (mediaActive === active) return;
+    active = mediaActive;
+    root.classList.toggle("media-active", active);
     if (active) {
       startTyping();
     } else {
@@ -417,7 +417,7 @@ function setupWorks() {
     query.addListener(sync);
   }
 
-  root.classList.add("works-ready");
+  root.classList.add("media-ready");
   if (query.matches) {
     showStatic();
     return;
@@ -425,7 +425,7 @@ function setupWorks() {
   reset();
   sync();
 }
-setupWorks();
+setupMedia();
 
 function setupHello() {
   if (typeof window === "undefined" || typeof document === "undefined") return;
@@ -440,7 +440,7 @@ function setupHello() {
   const text = document.getElementById("hello-text");
   const cursor = document.getElementById("hello-cursor");
   const scene = document.getElementById("scene-spacer");
-  const works = document.getElementById("works");
+  const media = document.getElementById("media");
   const root = document.documentElement;
   if (!hello || !line || !text || !cursor || !scene) return;
   const query = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -692,12 +692,12 @@ function setupHello() {
     const height = window.innerHeight || 1;
     const length = Math.max(1, scene.offsetHeight - height);
     const raw = Math.max(0, (window.scrollY || 0) / length);
-    const worksReady = root.classList.contains("works-ready");
-    const worksTop = works && typeof works.getBoundingClientRect === "function"
-      ? works.getBoundingClientRect().top
+    const mediaReady = root.classList.contains("media-ready");
+    const mediaTop = media && typeof media.getBoundingClientRect === "function"
+      ? media.getBoundingClientRect().top
       : Infinity;
 
-    if (worksReady && worksTop <= 0.75) {
+    if (mediaReady && mediaTop <= 0.75) {
       if (started || shown !== -1) reset();
       hello.hidden = true;
       clearMask();
@@ -721,11 +721,11 @@ function setupHello() {
     }
 
     const exitDist = height * ABOUT_EXIT;
-    if (worksReady && worksTop > 0.75 && worksTop < exitDist) {
+    if (mediaReady && mediaTop > 0.75 && mediaTop < exitDist) {
       if (!started || shown !== WORD.length) showFullHello();
       clearClip();
       hello.hidden = false;
-      const exitT = Math.max(0, Math.min(1, 1 - worksTop / exitDist));
+      const exitT = Math.max(0, Math.min(1, 1 - mediaTop / exitDist));
       const count = updateMask(1 - exitT, true);
       if (count === 0) hello.hidden = true;
       return;
