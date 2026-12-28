@@ -245,7 +245,7 @@ html.about-ready .about-stage {
 .works__wall {
   position: relative;
   width: min(1020px, calc(100vw - 24px));
-  aspect-ratio: 1200 / 1830;
+  aspect-ratio: 1200 / 3387;
 }
 
 .works__piece {
@@ -263,26 +263,44 @@ html.about-ready .about-stage {
   -webkit-touch-callout: none;
 }
 
-/* Desktop salon wall (design space 1200 × 1830) */
-.works__piece--07 { left: 2.5%; top: 2.1858%; width: 32.5%; }
-.works__piece--01 { left: 35.8333%; top: 1.3115%; width: 20.0%; }
-.works__piece--06 { left: 56.6667%; top: 1.3115%; width: 16.6667%; }
-.works__piece--rails { left: 74.1667%; top: 1.6393%; width: 25.0%; }
-.works__piece--05 { left: 2.5%; top: 18.7432%; width: 16.6667%; }
-.works__piece--04 { left: 20.0%; top: 19.6175%; width: 15.8333%; }
-.works__piece--02 { left: 36.6667%; top: 19.6175%; width: 30.0%; }
-.works__piece--08 { left: 67.5%; top: 24.0437%; width: 27.5%; }
-.works__piece--light { left: 70.8333%; top: 38.1421%; width: 26.6667%; }
-.works__piece--03 { left: 13.3333%; top: 34.5355%; width: 22.5%; }
-.works__piece--moth { left: 45.0%; top: 48.9071%; width: 21.6667%; }
-.works__piece--s8 { left: 2.5%; top: 54.7541%; width: 23.3333%; }
-.works__piece--s1 { left: 26.6667%; top: 60.1093%; width: 25.0%; }
-.works__piece--s2 { left: 52.5%; top: 60.1093%; width: 30.0%; }
-.works__piece--s7 { left: 83.3333%; top: 51.8033%; width: 15.8333%; }
-.works__piece--s6 { left: 83.3333%; top: 62.7322%; width: 15.8333%; }
-.works__piece--s5 { left: 2.5%; top: 77.4863%; width: 23.3333%; }
-.works__piece--s4 { left: 26.6667%; top: 80.4918%; width: 27.5%; }
-.works__piece--s3 { left: 55.0%; top: 80.3279%; width: 25.0%; }
+/* Desktop salon wall (design space 1200 × 3387) */
+.works__piece--07 { left: 2.5%; top: 1.181%; width: 32.5%; }
+.works__piece--01 { left: 35.8333%; top: 0.7086%; width: 20.0%; }
+.works__piece--06 { left: 56.6667%; top: 0.7086%; width: 16.6667%; }
+.works__piece--rails { left: 74.1667%; top: 0.8857%; width: 25.0%; }
+.works__piece--05 { left: 2.5%; top: 10.127%; width: 16.6667%; }
+.works__piece--04 { left: 20.0%; top: 10.5994%; width: 15.8333%; }
+.works__piece--02 { left: 36.6667%; top: 10.5994%; width: 30.0%; }
+.works__piece--08 { left: 67.5%; top: 12.9908%; width: 27.5%; }
+.works__piece--light { left: 70.8333%; top: 20.6082%; width: 26.6667%; }
+.works__piece--03 { left: 13.3333%; top: 18.6596%; width: 22.5%; }
+.works__piece--moth { left: 45.0%; top: 26.4246%; width: 21.6667%; }
+.works__piece--s8 { left: 2.5%; top: 29.5837%; width: 23.3333%; }
+.works__piece--s1 { left: 26.6667%; top: 32.4771%; width: 25.0%; }
+.works__piece--s2 { left: 52.5%; top: 32.4771%; width: 30.0%; }
+.works__piece--s7 { left: 83.3333%; top: 27.9894%; width: 15.8333%; }
+.works__piece--s6 { left: 83.3333%; top: 33.8943%; width: 15.8333%; }
+.works__piece--s5 { left: 2.5%; top: 41.866%; width: 23.3333%; }
+.works__piece--s4 { left: 26.6667%; top: 43.4898%; width: 27.5%; }
+.works__piece--s3 { left: 55.0%; top: 43.4012%; width: 25.0%; }
+.works__piece--r-design { left: 2.5%; top: 56.3921%; width: 28.3333%; }
+.works__piece--r-keyvisual { left: 32.1667%; top: 55.5063%; width: 29.1667%; }
+.works__piece--r-color { left: 62.5%; top: 55.9787%; width: 31.6667%; }
+.works__piece--r-e { left: 42.5%; top: 63.0647%; width: 14.1667%; }
+.works__piece--r-idle { left: 32.5%; top: 68.4972%; width: 33.3333%; }
+.works__piece--r-orange { left: 2.5%; top: 64.0685%; width: 19.1667%; }
+.works__piece--r-purple { left: 2.5%; top: 71.2135%; width: 11.6667%; }
+.works__piece--r-green { left: 15.1667%; top: 71.5382%; width: 15.4167%; }
+.works__piece--r-background { left: 2.5%; top: 77.3546%; width: 28.3333%; }
+.works__piece--r-attack { left: 2.5%; top: 83.5252%; width: 23.3333%; }
+.works__piece--r-arrow { left: 2.5%; top: 93.7112%; width: 27.0833%; }
+.works__piece--r-tutorial { left: 75.8333%; top: 64.9542%; width: 15.8333%; }
+.works__piece--r-aim { left: 69.1667%; top: 73.9002%; width: 25.0%; }
+.works__piece--r-shot-missile { left: 70.0%; top: 83.289%; width: 23.3333%; }
+.works__piece--r-shot-pellets { left: 72.1667%; top: 89.7697%; width: 25.0%; }
+.works__piece--r-door { left: 32.5%; top: 80.8385%; width: 24.1667%; }
+.works__piece--r-shot-icon { left: 32.5%; top: 89.9321%; width: 23.0%; }
+.works__piece--r-shot-orb { left: 56.3333%; top: 90.5816%; width: 15.0%; }
 
 @media (max-width: 760px) {
   .works__look {
@@ -295,29 +313,47 @@ html.about-ready .about-stage {
 
   .works__wall {
     width: calc(100vw - 24px);
-    aspect-ratio: 350 / 1530;
+    aspect-ratio: 350 / 3006;
   }
 
-  /* Mobile salon wall (design space 350 × 1530) */
-  .works__piece--07 { left: 2.2857%; top: 1.5686%; width: 54.2857%; }
-  .works__piece--01 { left: 64.5714%; top: 0.9150%; width: 35.4286%; }
-  .works__piece--06 { left: 2.2857%; top: 11.5359%; width: 30.2857%; }
-  .works__piece--05 { left: 34.2857%; top: 12.4183%; width: 31.4286%; }
-  .works__piece--04 { left: 68.5714%; top: 12.4183%; width: 29.1429%; }
-  .works__piece--03 { left: 2.2857%; top: 23.1373%; width: 54.2857%; }
-  .works__piece--02 { left: 58.8571%; top: 23.1373%; width: 41.1429%; }
-  .works__piece--rails { left: 64.0%; top: 37.5163%; width: 36.0%; }
-  .works__piece--08 { left: 2.2857%; top: 40.3268%; width: 54.2857%; }
-  .works__piece--light { left: 2.2857%; top: 50.2941%; width: 42.8571%; }
-  .works__piece--moth { left: 48.0%; top: 50.2941%; width: 37.1429%; }
-  .works__piece--s8 { left: 2.2857%; top: 58.3007%; width: 40.0%; }
-  .works__piece--s1 { left: 45.1429%; top: 58.1699%; width: 48.5714%; }
-  .works__piece--s2 { left: 2.2857%; top: 72.2222%; width: 40.0%; }
-  .works__piece--s3 { left: 45.1429%; top: 72.2614%; width: 42.8571%; }
-  .works__piece--s7 { left: 2.2857%; top: 82.6797%; width: 30.8571%; }
-  .works__piece--s6 { left: 35.4286%; top: 82.6797%; width: 30.8571%; }
-  .works__piece--s4 { left: 68.5714%; top: 82.6797%; width: 30.8571%; }
-  .works__piece--s5 { left: 68.5714%; top: 90.3922%; width: 29.1429%; }
+  /* Mobile salon wall (design space 350 × 3006) */
+  .works__piece--07 { left: 2.2857%; top: 0.7984%; width: 54.2857%; }
+  .works__piece--01 { left: 64.5714%; top: 0.4657%; width: 35.4286%; }
+  .works__piece--06 { left: 2.2857%; top: 5.8716%; width: 30.2857%; }
+  .works__piece--05 { left: 34.2857%; top: 6.3207%; width: 31.4286%; }
+  .works__piece--04 { left: 68.5714%; top: 6.3207%; width: 29.1429%; }
+  .works__piece--03 { left: 2.2857%; top: 11.7765%; width: 54.2857%; }
+  .works__piece--02 { left: 58.8571%; top: 11.7765%; width: 41.1429%; }
+  .works__piece--rails { left: 64.0%; top: 19.0951%; width: 36.0%; }
+  .works__piece--08 { left: 2.2857%; top: 20.5256%; width: 54.2857%; }
+  .works__piece--light { left: 2.2857%; top: 25.5988%; width: 42.8571%; }
+  .works__piece--moth { left: 48.0%; top: 25.5988%; width: 37.1429%; }
+  .works__piece--s8 { left: 2.2857%; top: 29.674%; width: 40.0%; }
+  .works__piece--s1 { left: 45.1429%; top: 29.6074%; width: 48.5714%; }
+  .works__piece--s2 { left: 2.2857%; top: 36.7598%; width: 40.0%; }
+  .works__piece--s3 { left: 45.1429%; top: 36.7797%; width: 42.8571%; }
+  .works__piece--s7 { left: 2.2857%; top: 42.0825%; width: 30.8571%; }
+  .works__piece--s6 { left: 35.4286%; top: 42.0825%; width: 30.8571%; }
+  .works__piece--s4 { left: 68.5714%; top: 42.0825%; width: 30.8571%; }
+  .works__piece--s5 { left: 68.5714%; top: 46.008%; width: 29.1429%; }
+  .works__piece--r-design { left: 2.2857%; top: 51.8962%; width: 51.4286%; }
+  .works__piece--r-orange { left: 2.2857%; top: 56.6201%; width: 35.7143%; }
+  .works__piece--r-keyvisual { left: 41.4286%; top: 56.6201%; width: 51.4286%; }
+  .works__piece--r-green { left: 2.2857%; top: 61.1776%; width: 28.5714%; }
+  .works__piece--r-purple { left: 33.1429%; top: 61.1776%; width: 22.2857%; }
+  .works__piece--r-color { left: 2.2857%; top: 65.2029%; width: 56.5714%; }
+  .works__piece--r-e { left: 61.7143%; top: 61.5436%; width: 32.8571%; }
+  .works__piece--r-tutorial { left: 61.7143%; top: 66.7332%; width: 35.7143%; }
+  .works__piece--r-background { left: 2.2857%; top: 70.2595%; width: 53.1429%; }
+  .works__piece--r-idle { left: 20.0%; top: 74.1184%; width: 60.0%; }
+  .works__piece--r-attack { left: 2.2857%; top: 81.5037%; width: 38.5714%; }
+  .works__piece--r-door { left: 43.1429%; top: 81.5037%; width: 42.8571%; }
+  .works__piece--r-shot-missile { left: 2.2857%; top: 87.1424%; width: 42.8571%; }
+  .works__piece--r-aim { left: 53.4286%; top: 86.8929%; width: 44.2857%; }
+  .works__piece--r-arrow { left: 2.2857%; top: 91.1344%; width: 45.7143%; }
+  .works__piece--r-shot-icon { left: 50.2857%; top: 92.4484%; width: 47.4286%; }
+  .works__piece--r-shot-orb { left: 2.2857%; top: 94.3646%; width: 31.4286%; }
+  .works__piece--r-shot-pellets { left: 36.0%; top: 95.6088%; width: 51.4286%; }
 }
 
 @media (prefers-reduced-motion: reduce) {
