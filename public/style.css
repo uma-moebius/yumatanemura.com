@@ -390,7 +390,8 @@ html.about-ready:not(.about-pinned):not(.about-revealed) .about-stage {
 }
 
 .about__meta,
-.footer__copyright {
+.footer__copyright,
+.footer__repo {
   font-family: ui-monospace, "SF Mono", Menlo, Monaco, Consolas, "Liberation Mono", monospace;
   font-variant-ligatures: none;
 }
@@ -537,13 +538,40 @@ html.about-pinned .about {
   position: relative;
   z-index: 1;
   margin: 0;
-  padding: 0 var(--edge) var(--edge);
+  padding: 0 var(--edge);
   background: #fff;
   font-size: 10px;
   line-height: 1.6;
   letter-spacing: 0.08em;
   text-align: center;
   opacity: 0.6;
+}
+
+.footer__repo {
+  position: relative;
+  z-index: 1;
+  margin: 0;
+  padding: 0 var(--edge) var(--edge);
+  background: #fff;
+  font-size: 10px;
+  line-height: 1.6;
+  letter-spacing: 0.08em;
+  text-align: center;
+}
+
+.footer__repo .link {
+  display: inline-block;
+  padding-left: 0.08em; /* Balance trailing letter-spacing so the link sits centered. */
+  font-family: inherit;
+  letter-spacing: 0.08em;
+  text-transform: none;
+  opacity: 0.6;
+  transition: opacity 120ms linear;
+}
+
+.footer__repo .link:hover,
+.footer__repo .link:focus-visible {
+  opacity: 0.9;
 }
 
 /* Temporary: hide all copy while the visual is being shaped. */
