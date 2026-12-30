@@ -653,7 +653,7 @@ function collectNoJsDocument() {
     overflow: {
       documentWidth: root.scrollWidth,
       bodyWidth: document.body.scrollWidth,
-      clientWidth: root.clientWidth,
+      layoutWidth: document.body.getBoundingClientRect().width,
     },
   };
 }
@@ -714,7 +714,7 @@ function collectFallbackState() {
       : null,
     innerHeight: window.innerHeight,
     innerWidth: window.innerWidth,
-    clientWidth: root.clientWidth,
+    layoutWidth: document.body.getBoundingClientRect().width,
     scrollWidth: root.scrollWidth,
     bodyScrollWidth: document.body.scrollWidth,
   };
@@ -1110,8 +1110,8 @@ async function checkNoJavaScript(browser, origin, label, width, height) {
     );
     check(
       `${noJsLabel}: page has no horizontal overflow`,
-      state.overflow.documentWidth <= state.overflow.clientWidth &&
-        state.overflow.bodyWidth <= state.overflow.clientWidth,
+      state.overflow.documentWidth <= state.overflow.layoutWidth &&
+        state.overflow.bodyWidth <= state.overflow.layoutWidth,
       state.overflow,
     );
     check(
@@ -1164,7 +1164,7 @@ async function checkNoJavaScript(browser, origin, label, width, height) {
         scrollY: window.scrollY,
         documentWidth: root.scrollWidth,
         bodyWidth: document.body.scrollWidth,
-        clientWidth: root.clientWidth,
+        layoutWidth: document.body.getBoundingClientRect().width,
       };
     });
     check(
@@ -1180,8 +1180,8 @@ async function checkNoJavaScript(browser, origin, label, width, height) {
     );
     check(
       `${noJsLabel}: scrolled page has no horizontal overflow`,
-      footer.documentWidth <= footer.clientWidth &&
-        footer.bodyWidth <= footer.clientWidth,
+      footer.documentWidth <= footer.layoutWidth &&
+        footer.bodyWidth <= footer.layoutWidth,
       footer,
     );
     check(
@@ -1271,7 +1271,7 @@ async function checkWebGLFailure(browser, origin, label, width, height) {
         state.fallbackText.includes("This scene could not be displayed.") &&
         state.fallbackFontSize >= 12 &&
         state.fallbackRect !== null &&
-        state.fallbackRect.width >= state.clientWidth - 1 &&
+        state.fallbackRect.width >= state.layoutWidth - 1 &&
         state.fallbackRect.height >= state.innerHeight - 1,
       { shown, ...state },
     );
@@ -1318,8 +1318,8 @@ async function checkWebGLFailure(browser, origin, label, width, height) {
     );
     check(
       `${webglLabel}: no horizontal overflow before scrolling`,
-      state.scrollWidth <= state.clientWidth &&
-        state.bodyScrollWidth <= state.clientWidth,
+      state.scrollWidth <= state.layoutWidth &&
+        state.bodyScrollWidth <= state.layoutWidth,
       state,
     );
     check(
@@ -1424,7 +1424,7 @@ async function checkWebGLFailure(browser, origin, label, width, height) {
         pieces: document.querySelectorAll(".media__piece").length,
         documentWidth: root.scrollWidth,
         bodyWidth: document.body.scrollWidth,
-        clientWidth: root.clientWidth,
+        layoutWidth: document.body.getBoundingClientRect().width,
       };
     });
     check(
@@ -1434,8 +1434,8 @@ async function checkWebGLFailure(browser, origin, label, width, height) {
         mediaState.lookTag === "H2" &&
         mediaState.lookVisible === true &&
         mediaState.pieces === 36 &&
-        mediaState.documentWidth <= mediaState.clientWidth &&
-        mediaState.bodyWidth <= mediaState.clientWidth,
+        mediaState.documentWidth <= mediaState.layoutWidth &&
+        mediaState.bodyWidth <= mediaState.layoutWidth,
       { wallPacked, lookTyped, mediaState },
     );
 
@@ -1468,7 +1468,7 @@ async function checkWebGLFailure(browser, origin, label, width, height) {
         sceneFailed: root.classList.contains("scene-failed"),
         documentWidth: root.scrollWidth,
         bodyWidth: document.body.scrollWidth,
-        clientWidth: root.clientWidth,
+        layoutWidth: document.body.getBoundingClientRect().width,
       };
     });
     check(
@@ -1481,8 +1481,8 @@ async function checkWebGLFailure(browser, origin, label, width, height) {
         finalState.repoHref ===
           "https://github.com/uma-moebius/yumatanemura.com" &&
         finalState.sceneFailed === true &&
-        finalState.documentWidth <= finalState.clientWidth &&
-        finalState.bodyWidth <= finalState.clientWidth,
+        finalState.documentWidth <= finalState.layoutWidth &&
+        finalState.bodyWidth <= finalState.layoutWidth,
       finalState,
     );
 
@@ -1556,6 +1556,7 @@ async function checkHome(page, origin, label, width, height) {
     const canvasStyle = canvas ? getComputedStyle(canvas) : null;
     const hintRect = hint ? hint.getBoundingClientRect() : null;
     const hintStyle = hint ? getComputedStyle(hint) : null;
+    const layoutWidth = document.body.getBoundingClientRect().width;
     let gl = null;
     let glError = null;
     try {
@@ -1601,7 +1602,7 @@ async function checkHome(page, origin, label, width, height) {
           ? Math.abs(
               hintRect.left +
                 hintRect.width / 2 -
-                document.documentElement.clientWidth / 2,
+                layoutWidth / 2,
             )
           : null,
       hintBottomGap:
@@ -1667,7 +1668,7 @@ async function checkHome(page, origin, label, width, height) {
           widthForcedNone,
           declared,
           innerWidth: window.innerWidth,
-          clientWidth: root.clientWidth,
+          layoutWidth,
           documentWidth: root.scrollWidth,
           bodyWidth: document.body.scrollWidth,
         };
@@ -1751,8 +1752,8 @@ async function checkHome(page, origin, label, width, height) {
   );
   check(
     `${label}: scrollbar causes no horizontal overflow before scrolling`,
-    scene.scrollbar.documentWidth <= scene.scrollbar.clientWidth &&
-      scene.scrollbar.bodyWidth <= scene.scrollbar.clientWidth,
+    scene.scrollbar.documentWidth <= scene.scrollbar.layoutWidth &&
+      scene.scrollbar.bodyWidth <= scene.scrollbar.layoutWidth,
     scene.scrollbar,
   );
   check(
@@ -1960,7 +1961,7 @@ async function checkHome(page, origin, label, width, height) {
       overflow: {
         documentWidth: doc.scrollWidth,
         bodyWidth: document.body.scrollWidth,
-        clientWidth: doc.clientWidth,
+        layoutWidth: document.body.getBoundingClientRect().width,
         viewportWidth: window.innerWidth,
       },
       footerAtBottom:
@@ -2023,17 +2024,17 @@ async function checkHome(page, origin, label, width, height) {
   );
   check(
     `${label}: page has no horizontal overflow`,
-    mediaState.overflow.documentWidth <= mediaState.overflow.clientWidth &&
-      mediaState.overflow.bodyWidth <= mediaState.overflow.clientWidth,
+    mediaState.overflow.documentWidth <= mediaState.overflow.layoutWidth &&
+      mediaState.overflow.bodyWidth <= mediaState.overflow.layoutWidth,
     mediaState.overflow,
   );
   check(
     `${label}: media wall width fits the layout viewport gutter`,
     mediaState.wallWidth ===
-      Math.min(1020, mediaState.overflow.clientWidth - 24),
+      Math.min(1020, mediaState.overflow.layoutWidth - 24),
     {
       wallWidth: mediaState.wallWidth,
-      clientWidth: mediaState.overflow.clientWidth,
+      layoutWidth: mediaState.overflow.layoutWidth,
     },
   );
   check(
@@ -2148,7 +2149,7 @@ async function checkNotFound(context, origin, label) {
         cornerCount: document.querySelectorAll(".corner").length,
         documentWidth: doc.scrollWidth,
         bodyWidth: document.body.scrollWidth,
-        clientWidth: doc.clientWidth,
+        layoutWidth: document.body.getBoundingClientRect().width,
       };
     });
     const metrics = await page.evaluate(collectTextMetrics, notFoundTextSpec);
@@ -2239,12 +2240,12 @@ async function checkNotFound(context, origin, label) {
     );
     check(
       `${label}: 404 page has no horizontal overflow`,
-      state.documentWidth <= state.clientWidth &&
-        state.bodyWidth <= state.clientWidth,
+      state.documentWidth <= state.layoutWidth &&
+        state.bodyWidth <= state.layoutWidth,
       {
         documentWidth: state.documentWidth,
         bodyWidth: state.bodyWidth,
-        clientWidth: state.clientWidth,
+        layoutWidth: state.layoutWidth,
       },
     );
     check(
@@ -2753,7 +2754,7 @@ async function readWallLayout(page) {
       packed: wall.classList.contains("media__wall--packed"),
       wallWidth: wallRect.width,
       wallHeight: wallRect.height,
-      clientWidth: doc.clientWidth,
+      layoutWidth: document.body.getBoundingClientRect().width,
       scrollWidth: doc.scrollWidth,
       bodyWidth: document.body.scrollWidth,
       groupHeights: [...document.querySelectorAll(".media__group")].map(
@@ -2927,36 +2928,25 @@ async function checkWallResponsive(browser, origin) {
         `${label} ${width}px: packed layout fits wall width without overflow, overlap, or clipping`,
         state.packed === true &&
           state.pieces === 36 &&
-          state.scrollWidth <= state.clientWidth &&
-          state.bodyWidth <= state.clientWidth &&
+          state.scrollWidth <= state.layoutWidth &&
+          state.bodyWidth <= state.layoutWidth &&
           Math.abs(
-            state.wallWidth - Math.min(1020, state.clientWidth - 24),
+            state.wallWidth - Math.min(1020, state.layoutWidth - 24),
           ) < 1 &&
           state.outOfBounds === 0 &&
           state.overlap === null,
         {
           packed: state.packed,
           pieces: state.pieces,
-          overflow: [state.scrollWidth, state.bodyWidth, state.clientWidth],
+          overflow: [state.scrollWidth, state.bodyWidth, state.layoutWidth],
           wallWidth: state.wallWidth,
-          clientWidth: state.clientWidth,
+          layoutWidth: state.layoutWidth,
           outOfBounds: state.outOfBounds,
           overlap: state.overlap,
         },
       );
     }
     const near = (a, b, tolerance = 1.5) => Math.abs(a - b) <= tolerance;
-    check(
-      `${label}: phone widths keep their reference wall heights`,
-      near(states[360].wallHeight, 2049.8) &&
-        near(states[390].wallHeight, 2224.4) &&
-        near(states[430].wallHeight, 2452.6),
-      {
-        360: states[360].wallHeight,
-        390: states[390].wallHeight,
-        430: states[430].wallHeight,
-      },
-    );
     check(
       `${label}: 760px and 761px wall heights stay continuous across the breakpoint`,
       states[760].wallHeight < 2200 &&
@@ -2966,15 +2956,6 @@ async function checkWallResponsive(browser, origin) {
         760: states[760].wallHeight,
         761: states[761].wallHeight,
         difference: Math.abs(states[760].wallHeight - states[761].wallHeight),
-      },
-    );
-    check(
-      `${label}: desktop widths keep their reference wall heights`,
-      near(states[1024].wallHeight, 2119.3) &&
-        near(states[1440].wallHeight, 2166.4),
-      {
-        1024: states[1024].wallHeight,
-        1440: states[1440].wallHeight,
       },
     );
     const callsSweep = await layoutCalls();
@@ -2988,6 +2969,54 @@ async function checkWallResponsive(browser, origin) {
         callsSweep,
         callsFinal,
         height: final390.wallHeight,
+      },
+    );
+
+    const gutter = await page.evaluate(
+      () =>
+        window.innerWidth - document.body.getBoundingClientRect().width,
+    );
+    const resizeToLayoutWidth = async (targetWidth) => {
+      let viewportWidth = Math.round(targetWidth + gutter);
+      await page.setViewportSize({ width: viewportWidth, height: 844 });
+      await settle();
+      const measured = await page.evaluate(
+        () => document.body.getBoundingClientRect().width,
+      );
+      if (Math.abs(measured - targetWidth) > 0.5) {
+        viewportWidth = Math.round(viewportWidth + targetWidth - measured);
+        await page.setViewportSize({ width: viewportWidth, height: 844 });
+        await settle();
+      }
+      return readWallLayout(page);
+    };
+    const referenceHeights = {};
+    const referenceLayoutWidths = {};
+    for (const width of [360, 390, 430, 1024, 1440]) {
+      const reference = await resizeToLayoutWidth(width);
+      referenceHeights[width] = reference.wallHeight;
+      referenceLayoutWidths[width] = reference.layoutWidth;
+    }
+    check(
+      `${label}: phone widths keep their reference wall heights`,
+      near(referenceHeights[360], 2049.8) &&
+        near(referenceHeights[390], 2224.4) &&
+        near(referenceHeights[430], 2452.6),
+      {
+        360: referenceHeights[360],
+        390: referenceHeights[390],
+        430: referenceHeights[430],
+        layoutWidths: referenceLayoutWidths,
+      },
+    );
+    check(
+      `${label}: desktop widths keep their reference wall heights`,
+      near(referenceHeights[1024], 2119.3) &&
+        near(referenceHeights[1440], 2166.4),
+      {
+        1024: referenceHeights[1024],
+        1440: referenceHeights[1440],
+        layoutWidths: referenceLayoutWidths,
       },
     );
 
