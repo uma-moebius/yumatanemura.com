@@ -1,7 +1,14 @@
 {
   "name": "yumatanemura-com",
   "private": true,
+  "engines": {
+    "node": ">=24"
+  },
   "scripts": {
     "build": "node --check public/scene.js && node --check public/boot.js"
+  },
+  "devDependencies": {
+    "playwright": "1.66.1",
+    "wrangler": "4.177.0"
   }
 }

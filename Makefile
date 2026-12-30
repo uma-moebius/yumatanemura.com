@@ -1,7 +1,7 @@
 SBCL ?= sbcl
 PORT ?= 8080
 
-.PHONY: build test run
+.PHONY: build test run upload-media deploy
 
 build:
 	$(SBCL) --script release.lisp
@@ -17,10 +17,18 @@ test: build
 		node tests/cover.js && \
 		node tests/hello.js && \
 		node tests/media-wheel.js && \
-		node tests/reduced-motion.js; \
+		node tests/reduced-motion.js && \
+		node tests/browser.js; \
 	else \
-		echo "node not found: JS tests skipped"; \
+		echo "node not found: JS and browser tests cannot run" >&2; \
+		exit 1; \
 	fi
 
 run:
 	PORT=$(PORT) $(SBCL) --script src/main.lisp
+
+upload-media:
+	./scripts/upload-media.sh $(FILES)
+
+deploy: test
+	npx wrangler deploy

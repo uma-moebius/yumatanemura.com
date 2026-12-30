@@ -40,60 +40,235 @@ function close(a, b, tolerance = 1e-6) {
   return Math.abs(a - b) <= tolerance;
 }
 
-function row(id, width, height, extra) {
-  return { id, width, height, ...(extra || {}) };
+const indexPath = path.join(__dirname, "..", "public", "index.html");
+const indexHtml = fs.readFileSync(indexPath, "utf8");
+
+function splitClasses(value) {
+  return (value || "").trim().split(/\s+/).filter(Boolean);
 }
 
-const groups = {
-  a: [
-    row("a-20251125-01", 720, 540, { affinity: "a-202409-set" }),
-    row("a-20250915-01", 533, 720, { affinity: "a-202510-set" }),
-    row("a-20241002-01", 509, 720, {
-      affinity: "a-202409-set a-202409-pair",
-    }),
-    row("a-20260912-01", 540, 720),
-    row("a-20240928-01", 516, 720, {
-      affinity: "a-202409-set a-202409-pair",
-    }),
-    row("a-20251004-01", 540, 720, { affinity: "a-202510-set" }),
-    row("a-20251003-01", 493, 720, { hint: "xl", affinity: "a-202510-set" }),
-    row("a-20260908-01", 720, 540),
-    row("a-20251003-02", 540, 720, { affinity: "a-202510-set" }),
-    row("a-20260905-01", 720, 540),
-    row("a-20251001-01", 497, 720, { affinity: "a-202510-set" }),
-    row("a-20260403-01", 596, 720),
-    row("a-20260606-01", 720, 720, { affinity: "a-202609-set" }),
-    row("a-20260623-01", 720, 720, {
-      affinity: "a-202609-set a-202609-pair",
-    }),
-    row("a-20260623-02", 720, 720),
-    row("a-20260811-01", 720, 720, {
-      affinity: "a-202609-set a-202609-pair",
-    }),
-    row("a-20260816-01", 405, 720),
-    row("a-20260917-01", 720, 720, { hint: "xs", affinity: "a-202609-set" }),
-    row("a-20250412-01", 720, 509),
-  ],
-  b: [
-    row("b-20250328-01", 720, 509, { hint: "l", affinity: "boss-sheets" }),
-    row("b-20250407-01", 720, 509, { hint: "m", affinity: "boss-sheets" }),
-    row("b-20250120-01", 720, 509, { hint: "m", affinity: "boss-sheets" }),
-    row("b-20250303-01", 560, 560, { affinity: "sprites" }),
-    row("b-20250303-02", 400, 560, { affinity: "sprites" }),
-    row("b-20250224-02", 560, 560, { affinity: "sprites" }),
-    row("b-20250410-01", 560, 560, { hint: "l" }),
-    row("b-20250428-01", 560, 560),
-    row("b-20250428-02", 480, 560),
-    row("b-20250428-03", 560, 560),
-    row("b-20250424-01", 480, 720),
-    row("b-20250430-01", 560, 298),
-    row("b-20250410-02", 720, 405),
-    row("b-20250224-01", 500, 500, { hint: "xs" }),
-    row("b-20250317-01", 560, 560),
-    row("b-20250306-01", 560, 403),
-    row("b-20250408-01", 560, 280),
-  ],
-};
+function parseAttributes(source) {
+  const attrs = Object.create(null);
+  const pattern =
+    /([^\s"'<>/=]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/g;
+  let match;
+  while ((match = pattern.exec(source)) !== null) {
+    const name = match[1].toLowerCase();
+    if (!(name in attrs)) {
+      attrs[name] = match[2] ?? match[3] ?? match[4] ?? "";
+    }
+  }
+  return attrs;
+}
+
+function positiveDimension(value) {
+  return /^\d+$/.test(value || "") && Number(value) > 0 ? Number(value) : 0;
+}
+
+function parseWall(source) {
+  const groups = { a: [], b: [] };
+  const entries = [];
+  const issues = [];
+  let pieceFigures = 0;
+  let currentGroup = null;
+  let groupDepth = 0;
+  let openFigure = null;
+
+  function finishFigure(figure) {
+    const idClasses = figure.classes.filter((name) =>
+      name.startsWith("media__piece--"),
+    );
+    if (idClasses.length !== 1) {
+      issues.push("media__piece figure must have exactly one --<id> class");
+    }
+    const id = idClasses.length
+      ? idClasses[0].slice("media__piece--".length)
+      : "";
+    if (!figure.img) {
+      issues.push(`piece ${id || "?"}: missing img`);
+    }
+    if (figure.imgCount > 1) {
+      issues.push(`piece ${id || "?"}: multiple img elements`);
+    }
+    const img = figure.img || {};
+    const entry = {
+      id,
+      width: positiveDimension(img.width),
+      height: positiveDimension(img.height),
+      src: img.src ?? null,
+      loading: img.loading ?? null,
+      decoding: img.decoding ?? null,
+    };
+    if (Object.prototype.hasOwnProperty.call(figure.attrs, "data-size")) {
+      entry.hint = figure.attrs["data-size"];
+    }
+    if (
+      Object.prototype.hasOwnProperty.call(figure.attrs, "data-affinity")
+    ) {
+      entry.affinity = figure.attrs["data-affinity"];
+    }
+    entries.push(entry);
+    if (currentGroup === "a" || currentGroup === "b") {
+      const item = { id: entry.id, width: entry.width, height: entry.height };
+      if (entry.hint !== undefined) item.hint = entry.hint;
+      if (entry.affinity !== undefined) item.affinity = entry.affinity;
+      groups[currentGroup].push(item);
+    }
+  }
+
+  const tagPattern =
+    /<(\/?)([a-zA-Z][a-zA-Z0-9:-]*)((?:[^>"']|"[^"]*"|'[^']*')*)>/g;
+  let match;
+  while ((match = tagPattern.exec(source)) !== null) {
+    const closing = match[1] === "/";
+    const tag = match[2].toLowerCase();
+    const attrSource = closing ? "" : match[3];
+    if (tag === "div") {
+      if (!closing) {
+        const attrs = parseAttributes(attrSource);
+        const classes = splitClasses(attrs.class);
+        if (classes.includes("media__group")) {
+          if (currentGroup !== null) {
+            issues.push("nested media__group container");
+          }
+          const groupClass = classes.find((name) =>
+            name.startsWith("media__group--"),
+          );
+          const name = groupClass
+            ? groupClass.slice("media__group--".length)
+            : "";
+          if (name !== "a" && name !== "b") {
+            issues.push(`unknown media__group variant: ${name || "(none)"}`);
+          }
+          currentGroup = name;
+          groupDepth = 1;
+        } else if (currentGroup !== null) {
+          groupDepth += 1;
+        }
+      } else if (currentGroup !== null) {
+        groupDepth -= 1;
+        if (groupDepth <= 0) {
+          currentGroup = null;
+          groupDepth = 0;
+        }
+      }
+      continue;
+    }
+    if (tag === "figure") {
+      if (!closing) {
+        const attrs = parseAttributes(attrSource);
+        const classes = splitClasses(attrs.class);
+        if (classes.includes("media__piece")) {
+          pieceFigures += 1;
+          if (currentGroup === null) {
+            issues.push("media__piece figure outside a media__group");
+          }
+          if (openFigure !== null) {
+            issues.push("nested media__piece figures");
+          }
+          openFigure = { attrs, classes, img: null, imgCount: 0 };
+        }
+      } else if (openFigure !== null) {
+        finishFigure(openFigure);
+        openFigure = null;
+      }
+      continue;
+    }
+    if (tag === "img" && openFigure !== null) {
+      openFigure.imgCount += 1;
+      if (openFigure.img === null) {
+        openFigure.img = parseAttributes(attrSource);
+      }
+    }
+  }
+  if (openFigure !== null) {
+    issues.push("unclosed media__piece figure");
+  }
+  if (currentGroup !== null) {
+    issues.push("unclosed media__group container");
+  }
+  return { groups, entries, issues, pieceFigures };
+}
+
+const parsedWall = parseWall(indexHtml);
+const groups = parsedWall.groups;
+const wallEntries = parsedWall.entries;
+const wallIssues = parsedWall.issues;
+
+check(
+  "index.html: media wall parses into two nonempty groups",
+  groups.a.length > 0 &&
+    groups.b.length > 0 &&
+    wallIssues.length === 0 &&
+    parsedWall.pieceFigures === wallEntries.length,
+  {
+    a: groups.a.length,
+    b: groups.b.length,
+    figures: parsedWall.pieceFigures,
+    entries: wallEntries.length,
+    issues: wallIssues,
+  },
+);
+check(
+  "index.html: media wall has 36 pieces split 19 and 17",
+  wallEntries.length === 36 &&
+    groups.a.length === 19 &&
+    groups.b.length === 17 &&
+    parsedWall.pieceFigures === 36,
+  {
+    total: wallEntries.length,
+    a: groups.a.length,
+    b: groups.b.length,
+    figures: parsedWall.pieceFigures,
+  },
+);
+check(
+  "index.html: every wall piece id is unique and well-formed",
+  new Set(wallEntries.map((entry) => entry.id)).size === wallEntries.length &&
+    wallEntries.every((entry) => /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(entry.id)),
+  wallEntries.map((entry) => entry.id),
+);
+check(
+  "index.html: every wall image src is the media URL for its piece id",
+  wallEntries.every(
+    (entry) =>
+      entry.src === `https://media.yumatanemura.com/${entry.id}.webp`,
+  ),
+  wallEntries
+    .filter(
+      (entry) =>
+        entry.src !== `https://media.yumatanemura.com/${entry.id}.webp`,
+    )
+    .map((entry) => ({ id: entry.id, src: entry.src })),
+);
+check(
+  "index.html: every wall image has positive integer width and height",
+  wallEntries.every(
+    (entry) =>
+      Number.isInteger(entry.width) &&
+      entry.width > 0 &&
+      Number.isInteger(entry.height) &&
+      entry.height > 0,
+  ),
+  wallEntries
+    .filter((entry) => !(entry.width > 0 && entry.height > 0))
+    .map((entry) => ({ id: entry.id, width: entry.width, height: entry.height })),
+);
+check(
+  "index.html: every wall image is lazy-loaded and async-decoded",
+  wallEntries.every(
+    (entry) => entry.loading === "lazy" && entry.decoding === "async",
+  ),
+  wallEntries
+    .filter(
+      (entry) => entry.loading !== "lazy" || entry.decoding !== "async",
+    )
+    .map((entry) => ({
+      id: entry.id,
+      loading: entry.loading,
+      decoding: entry.decoding,
+    })),
+);
 const all = [...groups.a, ...groups.b];
 const autoAll = all.map((item) => ({
   id: item.id,
@@ -307,8 +482,8 @@ for (const [label, width, mode] of [
 }
 const allDesktop = wallLayoutMode(all, 1020, "desktop");
 const allMobile = wallLayoutMode(all, 366, "mobile");
-validate("all 36 desktop", allDesktop, 1020, desktop.gap, all);
-validate("all 36 mobile", allMobile, 366, mobile.gap, all);
+validate(`all ${all.length} desktop`, allDesktop, 1020, desktop.gap, all);
+validate(`all ${all.length} mobile`, allMobile, 366, mobile.gap, all);
 const autoAllDesktop = wallLayoutMode(autoAll, 1020, "desktop");
 const autoAllMobile = wallLayoutMode(autoAll, 366, "mobile");
 

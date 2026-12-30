@@ -2,3 +2,13 @@
 tests/bundle.js
 tests/app-bundle.js
 tests/boot-bundle.js
+node_modules/
+test-results/
+playwright-report/
+blob-report/
+playwright/.cache/
+public/media/
+docs/
+.wrangler/
+.env
+.dev.vars
