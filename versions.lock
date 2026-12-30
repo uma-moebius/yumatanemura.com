@@ -1,0 +1,9 @@
+quicklisp_dist=2026-11-29
+parenscript_release=parenscript-20250622-git
+sbcl_tested=2.6.11
+sbcl_ci=2.2.9-1ubuntu2
+node_engines=>=24
+node_ci=24
+node_tested=26.15.1
+playwright=1.66.1
+wrangler=4.177.0

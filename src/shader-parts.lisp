@@ -1,3 +1,5 @@
+(in-package #:yumatanemura-com.build)
+
 (defparameter *pop-hash-source*
   "float popHash(vec2 p) {
   return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
@@ -24,8 +26,18 @@
   return coefficient * sqrt(d);
 }" end))
 
+(defun glsl-part-source (part)
+  (cond
+    ((stringp part) part)
+    ((member part '(*pop-hash-source* *pop-noise-source*))
+     (symbol-value part))
+    ((and (consp part)
+          (eq (first part) 'radius-curve-source)
+          (= (length part) 2)
+          (stringp (second part)))
+     (radius-curve-source (second part)))
+    (t
+     (error "Unsupported GLSL part: ~s" part))))
+
 (ps:defpsmacro glsl (&rest parts)
-  (apply #'concatenate 'string
-         (mapcar (lambda (part)
-                   (if (stringp part) part (eval part)))
-                 parts)))
+  (apply #'concatenate 'string (mapcar #'glsl-part-source parts)))

@@ -34,7 +34,7 @@ jobs:
           curl -fsSL https://beta.quicklisp.org/quicklisp.lisp -o /tmp/quicklisp.lisp
           sbcl --no-userinit --no-sysinit --non-interactive \
             --load /tmp/quicklisp.lisp \
-            --eval '(quicklisp-quickstart:install)'
+            --eval '(quicklisp-quickstart:install :dist-url "http://beta.quicklisp.org/dist/quicklisp/2026-11-29/distinfo.txt")'
 
       - name: Build and test
         run: make test

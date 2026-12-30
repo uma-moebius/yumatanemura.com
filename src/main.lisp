@@ -81,7 +81,7 @@
 
 (defun serve-script (stream method sources)
   (respond stream "200 OK" "text/javascript; charset=utf-8"
-           (octets (bundle-source sources))
+           (octets (yumatanemura-com.build:bundle-source sources))
            :head (string= method "HEAD")))
 
 (defun serve-file (stream method file)
@@ -110,9 +110,9 @@
                             "text/plain; charset=utf-8"
                             (octets "Method Not Allowed")))
                   ((string= path "/scene.js")
-                   (serve-script stream method *sources*))
+                   (serve-script stream method yumatanemura-com.build:*sources*))
                   ((string= path "/boot.js")
-                   (serve-script stream method *boot-sources*))
+                   (serve-script stream method yumatanemura-com.build:*boot-sources*))
                   ((null file)
                    (respond stream "404 Not Found" "text/plain; charset=utf-8"
                             (octets "Not Found")))

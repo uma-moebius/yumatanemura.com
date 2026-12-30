@@ -2,12 +2,13 @@
 
 ## 必要なもの
 
-- SBCL と Quicklisp（ParenScript は `build.lisp` が `ql:quickload` で取得）
+- SBCL と Quicklisp。ビルドツールは ASDF システム `yumatanemura-com`（`yumatanemura-com.asd`）で、ParenScript を依存として読み込む
 - Node.js >= 24（`package.json` の `engines`。CI は Node 24 / Ubuntu 24.04）
 - npm と Playwright の Firefox（`npm ci`、`npx playwright install firefox`。CI は `--with-deps firefox`）
 
-確認済みのローカル環境: SBCL 2.6.11、Quicklisp dist 2026-11-29、Node v26.15.1。
-Quicklisp は `~/quicklisp/setup.lisp` にある前提。
+Quicklisp は `~/quicklisp/setup.lisp` にある前提。`build.lisp` は Quicklisp と ASDF を読み込み、ParenScript が未導入なら取得してから ASDF システムをロードする。
+Quicklisp dist は `2026-11-29`（ParenScript `parenscript-20250622-git`）に固定し、CI も同じ dist をインストールして CL テストでバージョンを確認する。固定バージョンは `versions.lock` を参照。
+確認済みのローカル環境は SBCL 2.6.11 / Node v26.15.1。CI の Ubuntu 24.04 は apt の SBCL 2.2.9 を使う。
 
 ```sh
 npm ci
@@ -33,6 +34,18 @@ make build
 `public/scene.js` と `public/boot.js` を生成する。コミット対象の生成物なので、`src/` を変更したら実行する。
 `npm run build` は生成 JS の構文チェックのみを行う。
 
+ビルドツールの構成:
+
+- `yumatanemura-com.asd`: ASDF システム定義（ParenScript に依存）
+- `build.lisp`: Quicklisp と ASDF を読み込むブートストラップ
+- `src/build-package.lisp`: ビルド用パッケージ `yumatanemura-com.build`
+- `src/shader-parts.lisp`: GLSL スニペットと `glsl` マクロ
+- `src/build-macros.lisp`: コンパイル時マクロ `cover-settings-form`
+- `src/build.lisp`: ソース一覧と `bundle-source`
+
+`src/*.lisp` の ParenScript ソースは ASDF の CL コンポーネントではなく、`bundle-source` が `ps-compile-file` で順にコンパイルする。
+`release.lisp` と `src/main.lisp` は `yumatanemura-com.build` の `bundle-source` とソース一覧を使う。
+
 ## テスト
 
 ```sh
@@ -40,6 +53,7 @@ make test
 ```
 
 `make build` の後に SBCL のテストと Node のテストを実行する。Node が無い環境では失敗する（スキップしない）。
+SBCL 側では `tests/build.lisp` がテスト用バンドルを生成し、`tests/cl-tests.lisp` が ASDF システム、ソース一覧、`bundle-source` の決定性、`public/scene.js`・`public/boot.js` との一致、マクロ展開、`glsl` ヘルパー、固定した Quicklisp dist / ParenScript バージョンを確認する。
 `tests/wall-layout.js` の wall fixture は `public/index.html` から自動生成されるため、手動での重複管理は不要。
 
 `tests/browser.js` は Playwright Firefox でローカルの `public/` を配信してスモークテストする。

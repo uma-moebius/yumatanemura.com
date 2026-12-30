@@ -9,7 +9,7 @@
                        :direction :output
                        :if-exists :supersede
                        :if-does-not-exist :create)
-    (write-string (bundle-source sources) out)))
+    (write-string (yumatanemura-com.build:bundle-source sources) out)))
 
-(write-public "scene.js" *sources*)
-(write-public "boot.js" *boot-sources*)
+(write-public "scene.js" yumatanemura-com.build:*sources*)
+(write-public "boot.js" yumatanemura-com.build:*boot-sources*)

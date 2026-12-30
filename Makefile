@@ -8,6 +8,7 @@ build:
 
 test: build
 	$(SBCL) --script tests/build.lisp
+	$(SBCL) --script tests/cl-tests.lisp
 	@if command -v node >/dev/null 2>&1; then \
 		node tests/properties.js && \
 		node tests/wall-layout.js && \

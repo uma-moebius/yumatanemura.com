@@ -6,8 +6,8 @@
   (with-open-file (out (merge-pathnames name *load-truename*)
                        :direction :output
                        :if-exists :supersede)
-    (write-string (bundle-source sources) out)))
+    (write-string (yumatanemura-com.build:bundle-source sources) out)))
 
-(write-bundle "bundle.js" *model-sources*)
-(write-bundle "app-bundle.js" *sources*)
-(write-bundle "boot-bundle.js" *boot-model-sources*)
+(write-bundle "bundle.js" yumatanemura-com.build:*model-sources*)
+(write-bundle "app-bundle.js" yumatanemura-com.build:*sources*)
+(write-bundle "boot-bundle.js" yumatanemura-com.build:*boot-model-sources*)
