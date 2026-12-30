@@ -248,6 +248,32 @@ html.about-ready .about-stage {
   animation: none;
 }
 
+.media__pickup {
+  display: flex;
+  justify-content: center;
+  padding: 12dvh 12px;
+}
+
+.media__pickup:empty {
+  display: none;
+}
+
+.media__pickup-piece {
+  margin: 0;
+  line-height: 0;
+}
+
+.media__pickup-piece img {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: min(720px, calc(100vw - 24px));
+  max-height: 86dvh;
+  user-select: none;
+  -webkit-user-drag: none;
+  -webkit-touch-callout: none;
+}
+
 .media__wall-wrap {
   display: flex;
   justify-content: center;
@@ -295,6 +321,14 @@ html.about-ready .about-stage {
 @media (max-width: 760px) {
   .media__look {
     font-size: clamp(22px, 7.5vw, 34px);
+  }
+
+  .media__pickup {
+    padding: 8dvh 12px;
+  }
+
+  .media__pickup-piece img {
+    max-width: calc(100vw - 24px);
   }
 
   .media__wall-wrap {
