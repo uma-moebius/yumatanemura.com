@@ -21,12 +21,9 @@ const {
   coverExitProgress,
   coverDrawKey,
   coverUniformValues,
-  coverOrder,
   coverRank,
   coverStepped,
   coverCutoff,
-  coverProgress,
-  coverAlive,
   coverEdge,
   coverEdgeStep,
   coverRadius,
@@ -54,6 +51,7 @@ function close(a, b, tolerance = 1e-9) {
 const settings = makeCoverSettings();
 const post = makeSettings().post;
 const scene = fs.readFileSync(path.join(__dirname, "..", "public", "scene.js"), "utf8");
+const boot = fs.readFileSync(path.join(__dirname, "..", "public", "boot.js"), "utf8");
 
 check(
   "cover settings keep the original scroll and uniform values",
@@ -147,11 +145,13 @@ check(
     coverDrawKey(780, 1688, 0.5, true) === "780x1688:0.50000:1",
 );
 
-const enterUniforms = coverUniformValues(settings, 0.4, false, 11);
-const exitUniforms = coverUniformValues(settings, 0.6, true, 7);
+const enterUniforms = coverUniformValues(settings, 0.4, false, 11, 1200, 800);
+const exitUniforms = coverUniformValues(settings, 0.6, true, 7, 780, 1688);
 check(
   "cover enter uniforms match settings",
-  enterUniforms.pitch === 11 &&
+  enterUniforms.resolution[0] === 1200 &&
+    enterUniforms.resolution[1] === 800 &&
+    enterUniforms.pitch === 11 &&
     enterUniforms.progress === 0.4 &&
     enterUniforms.exit === 0 &&
     enterUniforms.steps === 20 &&
@@ -164,7 +164,83 @@ check(
 );
 check(
   "cover exit uniforms flip the exit flag",
-  exitUniforms.exit === 1 && exitUniforms.pitch === 7,
+  exitUniforms.exit === 1 &&
+    exitUniforms.pitch === 7 &&
+    exitUniforms.resolution[0] === 780 &&
+    exitUniforms.resolution[1] === 1688,
+);
+
+const shaderUniforms = [
+  ...COVERFRAGMENTSOURCE.matchAll(/^uniform\s+(vec2|float)\s+(\w+);$/gm),
+].map(([, type, name]) => ({ type, name }));
+const locationsBlock =
+  (boot.match(/locations\s*=\s*\{([\s\S]*?)\};/) || [])[1] || "";
+const locationEntries = [
+  ...locationsBlock.matchAll(
+    /(\w+)\s*:\s*gl\.getUniformLocation\(program,\s*'([^']+)'\)/g,
+  ),
+].map(([, key, name]) => ({ key, name }));
+const locationByName = new Map(locationEntries.map((entry) => [entry.name, entry]));
+const uniformNames = shaderUniforms.map((uniform) => uniform.name).sort();
+check(
+  "cover boot looks up every shader uniform location once",
+  shaderUniforms.length === 11 &&
+    locationEntries.length === shaderUniforms.length &&
+    new Set(locationEntries.map((entry) => entry.key)).size ===
+      locationEntries.length &&
+    JSON.stringify(locationEntries.map((entry) => entry.name).sort()) ===
+      JSON.stringify(uniformNames),
+);
+const floatSetters = [
+  ...boot.matchAll(
+    /gl\.uniform1f\(locations\.(\w+),\s*values\.(\w+)\)/g,
+  ),
+].map(([, locationKey, valueKey]) => ({ locationKey, valueKey }));
+const vec2Setters = [
+  ...boot.matchAll(
+    /gl\.uniform2f\(locations\.(\w+),\s*values\.(\w+)\[0\],\s*values\.\2\[1\]\)/g,
+  ),
+].map(([, locationKey, valueKey]) => ({ locationKey, valueKey }));
+const setterKeys = [...floatSetters, ...vec2Setters].map(
+  (setter) => setter.locationKey,
+);
+check(
+  "cover boot sets all shader uniforms through locations",
+  setterKeys.length === shaderUniforms.length &&
+    new Set(setterKeys).size === shaderUniforms.length &&
+    shaderUniforms.every(({ name }) => {
+      const entry = locationByName.get(name);
+      return entry !== undefined && setterKeys.includes(entry.key);
+    }),
+);
+const vec2Uniforms = shaderUniforms.filter((uniform) => uniform.type === "vec2");
+const floatUniforms = shaderUniforms.filter(
+  (uniform) => uniform.type === "float",
+);
+check(
+  "cover boot sets vec2 uniforms with uniform2f and scalars with uniform1f",
+  vec2Setters.length === vec2Uniforms.length &&
+    floatSetters.length === floatUniforms.length &&
+    vec2Setters.every(({ locationKey, valueKey }) => {
+      const entry = locationByName.get(vec2Uniforms[0].name);
+      return (
+        entry !== undefined &&
+        entry.key === locationKey &&
+        valueKey === locationKey
+      );
+    }) &&
+    floatSetters.every(
+      ({ locationKey, valueKey }) =>
+        locationKey === valueKey &&
+        floatUniforms.some(
+          (uniform) => locationByName.get(uniform.name).key === locationKey,
+        ),
+    ),
+);
+check(
+  "cover uniform values expose every shader uniform field",
+  JSON.stringify(Object.keys(enterUniforms).sort()) ===
+    JSON.stringify(locationEntries.map((entry) => entry.key).sort()),
 );
 
 check("fract handles negatives", fract(-0.25) === 0.75 && fract(1.25) === 0.25);
@@ -191,13 +267,7 @@ check(
     radiusCurve(-1) === 0 &&
     close(radiusCurve(2), 0.71),
 );
-check(
-  "cover order flips with exit",
-  close(coverOrder(0.25, 0), 0.25) &&
-    close(coverOrder(0.25, 1), 0.75) &&
-    close(coverOrder(0.25, 0.5), 0.5),
-);
-const order = coverOrder(0.25, 0);
+const order = 0.25;
 const blob = popNoise(1.3, 2.7);
 const hash = popHash(5.5, 8.1);
 const rank = coverRank(order, blob, hash, settings.blob, settings.jitter);
@@ -216,16 +286,8 @@ check(
     close(coverStepped(0.999, 20), 1) &&
     close(coverCutoff(0.5, 0.26), 0.76 / 1.26),
 );
-check(
-  "cover progress and alive mask invert with exit",
-  close(coverProgress(0.2, 0), 0.2) &&
-    close(coverProgress(0.2, 1), 0.8) &&
-    coverAlive(0.5, 0.49) === 1 &&
-    coverAlive(0.5, 0.5) === 0 &&
-    coverAlive(0.5, 0.51) === 0,
-);
 const cutoff = coverCutoff(coverStepped(rank, settings.popSteps), settings.band);
-const progress = coverProgress(0.3, 0);
+const progress = 0.3;
 const edge = coverEdge(cutoff, progress, settings.band);
 const edgeStep = coverEdgeStep(edge, settings.shrinkSteps);
 check(

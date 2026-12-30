@@ -40,6 +40,26 @@
 (defun build-function (name)
   (symbol-function (build-symbol name)))
 
+(defun cover-uniform-table ()
+  (symbol-value (build-symbol "*COVER-UNIFORMS*")))
+
+(defun collect-strings (form)
+  (cond
+    ((stringp form) (list form))
+    ((consp form) (loop for item in form append (collect-strings item)))
+    (t nil)))
+
+(defun form-pairs (form)
+  (loop for tail on (rest form) by #'cddr
+        collect (cons (first tail) (second tail))))
+
+(defun count-substring (needle haystack)
+  (loop with start = 0
+        for position = (search needle haystack :start2 start)
+        while position
+        count 1
+        do (setf start (+ position (length needle)))))
+
 (defparameter *model-sources*
   '("math.lisp" "settings.lisp" "stages.lisp" "shaders.lisp"
     "scene.lisp" "halftone.lisp"))
@@ -215,13 +235,145 @@
                   "*unknown-snippet*"
                   "(eval \"x\")"
                   "(radius-curve-source 0.71)"
-                  "(radius-curve-source \"0.71\" \"extra\")"))))
+                  "(radius-curve-source \"0.71\" \"extra\")"
+                  "(cover-uniforms-glsl \"extra\")"))))
+
+(let* ((uniforms (cover-uniform-table))
+       (names (mapcar (lambda (uniform) (getf uniform :name)) uniforms))
+       (keys (mapcar (lambda (uniform) (getf uniform :key)) uniforms)))
+  (check "cover uniform table has unique names, keys, and valid types"
+         (and (= (length uniforms) 11)
+              (= (length names)
+                 (length (remove-duplicates names :test #'string=)))
+              (= (length keys)
+                 (length (remove-duplicates keys :test #'eq)))
+              (every (lambda (uniform)
+                       (let ((type (getf uniform :type))
+                             (values (getf uniform :values)))
+                         (and (member type '(:float :vec2))
+                              (stringp (getf uniform :name))
+                              (symbolp (getf uniform :key))
+                              (= (length values)
+                                 (ecase type
+                                   (:float 1)
+                                   (:vec2 2))))))
+                     uniforms)))
+
+  (let* ((declarations
+           (funcall (build-function "COVER-UNIFORM-DECLARATIONS")))
+         (expected
+           (format nil "~{~a~^~%~}"
+                   (loop for uniform in uniforms
+                         for type = (ecase (getf uniform :type)
+                                      (:float "float")
+                                      (:vec2 "vec2"))
+                         collect (format nil "uniform ~a ~a;"
+                                         type (getf uniform :name))))))
+    (check "cover uniform GLSL declarations match table"
+           (string= expected declarations))
+    (check "glsl helper accepts cover uniform declarations form"
+           (string= declarations
+                    (yumatanemura-com.build:glsl-part-source
+                     (list (build-symbol "COVER-UNIFORMS-GLSL"))))))
+
+  (let* ((locations-form
+           (funcall (build-function "COVER-UNIFORM-LOCATIONS-FORM")
+                    'gl 'program))
+         (pairs (form-pairs locations-form))
+         (location-names
+           (mapcar (lambda (pair)
+                     (let ((strings (collect-strings (cdr pair))))
+                       (and (= (length strings) 1) (first strings))))
+                   pairs)))
+    (check "cover uniform locations form uses table keys and names"
+           (and (eq (first locations-form) 'parenscript:create)
+                (= (length pairs) (length uniforms))
+                (equal (mapcar #'car pairs) keys)
+                (equal location-names names))))
+
+  (let* ((values-form
+           (funcall (build-function "COVER-UNIFORM-VALUES-FORM")))
+         (pairs (form-pairs values-form))
+         (expected-values
+           (loop for uniform in uniforms
+                 for values = (getf uniform :values)
+                 collect (if (eq (getf uniform :type) :vec2)
+                             `(array ,@values)
+                             (first values)))))
+    (check "cover uniform values form uses table keys and value sources"
+           (and (eq (first values-form) 'parenscript:create)
+                (= (length pairs) (length uniforms))
+                (equal (mapcar #'car pairs) keys)
+                (equal (mapcar #'cdr pairs) expected-values))))
+
+  (let* ((setters-form
+           (funcall (build-function "COVER-UNIFORM-SETTERS-FORM")
+                    'gl 'locations 'values))
+         (setters (rest setters-form)))
+    (check "cover uniform setters form uses table types and value fields"
+           (and (eq (first setters-form) 'progn)
+                (= (length setters) (length uniforms))
+                (every (lambda (uniform setter)
+                         (let* ((key (getf uniform :key))
+                                (call (third setter))
+                                (method (first call))
+                                (location-ref (second call))
+                                (value-args (cddr call)))
+                           (and (eq (first setter) 'parenscript:chain)
+                                (eq (second setter) 'gl)
+                                (ecase (getf uniform :type)
+                                  (:float
+                                   (and (eq method
+                                            (build-symbol "UNIFORM1F"))
+                                        (equal location-ref
+                                               `(parenscript:@ locations ,key))
+                                        (equal value-args
+                                               `((parenscript:@ values ,key)))))
+                                  (:vec2
+                                   (and (eq method
+                                            (build-symbol "UNIFORM2F"))
+                                        (equal location-ref
+                                               `(parenscript:@ locations ,key))
+                                        (equal value-args
+                                               `((parenscript:@ values ,key 0)
+                                                 (parenscript:@ values ,key 1)))))))))
+                       uniforms setters))))
+
+  (let* ((values-js
+           (compile-ps-string
+            "(defun probe-values (settings progress exit-mode pitch width height) (cover-uniform-values-object))"))
+         (locations-js
+           (compile-ps-string "(cover-uniform-locations gl program)"))
+         (setters-js
+           (compile-ps-string "(cover-uniform-setters gl locations values)")))
+    (check "cover uniform macros compile through ParenScript"
+           (and (search "resolution : [width, height]" values-js)
+                (search "noiseScale : settings.popNoiseScale" values-js)
+                (= 11 (count-substring "gl.getUniformLocation(program," locations-js))
+                (every (lambda (name)
+                         (search (format nil "'~a'" name) locations-js))
+                       names)
+                (= 1 (count-substring "gl.uniform2f(" setters-js))
+                (= 10 (count-substring "gl.uniform1f(" setters-js))
+                (not (search "coverUniformSetters" setters-js)))))
+
+  (let* ((model-text (read-file-string (source-path "cover-model.lisp")))
+         (about-text (read-file-string (source-path "boot-about.lisp"))))
+    (check "cover model has no hard-coded uniform declarations"
+           (and (not (search "uniform " model-text))
+                (every (lambda (name) (search name model-text)) names)))
+    (check "boot-about has no hard-coded cover uniform names or setters"
+           (and (every (lambda (name) (not (search name about-text))) names)
+                (not (search "uniform1f" about-text))
+                (not (search "uniform2f" about-text))
+                (not (search "get-uniform-location" about-text))))))
 
 (let ((texts
        (mapcar #'read-file-string
                (list (merge-pathnames "yumatanemura-com.asd" *root*)
                      (merge-pathnames "build.lisp" *root*)
                      (source-path "build-package.lisp")
+                     (source-path "cover-uniforms.lisp")
                      (source-path "shader-parts.lisp")
                      (source-path "build-macros.lisp")
                      (source-path "build.lisp")))))

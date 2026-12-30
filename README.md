@@ -39,8 +39,9 @@ make build
 - `yumatanemura-com.asd`: ASDF システム定義（ParenScript に依存）
 - `build.lisp`: Quicklisp と ASDF を読み込むブートストラップ
 - `src/build-package.lisp`: ビルド用パッケージ `yumatanemura-com.build`
+- `src/cover-uniforms.lisp`: About カバーシェーダーの uniform テーブルと生成ヘルパー
 - `src/shader-parts.lisp`: GLSL スニペットと `glsl` マクロ
-- `src/build-macros.lisp`: コンパイル時マクロ `cover-settings-form`
+- `src/build-macros.lisp`: コンパイル時マクロ `cover-settings-form` と cover uniform 生成マクロ
 - `src/build.lisp`: ソース一覧と `bundle-source`
 
 `src/*.lisp` の ParenScript ソースは ASDF の CL コンポーネントではなく、`bundle-source` が `ps-compile-file` で順にコンパイルする。
@@ -53,7 +54,7 @@ make test
 ```
 
 `make build` の後に SBCL のテストと Node のテストを実行する。Node が無い環境では失敗する（スキップしない）。
-SBCL 側では `tests/build.lisp` がテスト用バンドルを生成し、`tests/cl-tests.lisp` が ASDF システム、ソース一覧、`bundle-source` の決定性、`public/scene.js`・`public/boot.js` との一致、マクロ展開、`glsl` ヘルパー、固定した Quicklisp dist / ParenScript バージョンを確認する。
+SBCL 側では `tests/build.lisp` がテスト用バンドルを生成し、`tests/cl-tests.lisp` が ASDF システム、ソース一覧、`bundle-source` の決定性、`public/scene.js`・`public/boot.js` との一致、マクロ展開、`glsl` ヘルパー、cover uniform テーブルからの生成一貫性、固定した Quicklisp dist / ParenScript バージョンを確認する。
 `tests/wall-layout.js` の wall fixture は `public/index.html` から自動生成されるため、手動での重複管理は不要。
 
 `tests/browser.js` は Playwright Firefox でローカルの `public/` を配信してスモークテストする。

@@ -7,17 +7,9 @@
 (defparameter *cover-fragment-source*
   (glsl
    "precision highp float;
-uniform vec2 uResolution;
-uniform float uPitch;
-uniform float uProgress;
-uniform float uPopSteps;
-uniform float uPopGroup;
-uniform float uPopJitter;
-uniform float uPopBlob;
-uniform float uPopNoiseScale;
-uniform float uBand;
-uniform float uShrinkSteps;
-uniform float uExit;
+"
+   (cover-uniforms-glsl)
+   "
 
 "
    *pop-hash-source*
@@ -111,20 +103,8 @@ void main() {
                (ps:chain progress (to-fixed 5)) ":"
                (if exit-mode 1 0)))
 
-(defun cover-uniform-values (settings progress exit-mode pitch)
-  (ps:create pitch pitch
-             progress progress
-             exit (if exit-mode 1 0)
-             steps (ps:@ settings pop-steps)
-             group (ps:@ settings pop-group)
-             jitter (ps:@ settings jitter)
-             blob (ps:@ settings blob)
-             noise-scale (ps:@ settings pop-noise-scale)
-             band (ps:@ settings band)
-             shrink-steps (ps:@ settings shrink-steps)))
-
-(defun cover-order (vertical exit)
-  (+ vertical (* (- 1 (* 2 vertical)) exit)))
+(defun cover-uniform-values (settings progress exit-mode pitch width height)
+  (cover-uniform-values-object))
 
 (defun cover-rank (order blob hash blob-weight jitter-weight)
   (let* ((envelope (* 4 order (- 1 order)))
@@ -137,12 +117,6 @@ void main() {
 
 (defun cover-cutoff (stepped band)
   (/ (+ stepped band) (+ 1 band)))
-
-(defun cover-progress (progress exit)
-  (+ progress (* (- 1 (* 2 progress)) exit)))
-
-(defun cover-alive (cutoff progress)
-  (if (>= progress cutoff) 0 1))
 
 (defun cover-edge (cutoff progress band)
   (min (max (/ (* (- cutoff progress) (+ 1 band)) band) 0) 1))

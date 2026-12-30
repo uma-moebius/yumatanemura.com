@@ -17,3 +17,11 @@
     pop-group 2
     pop-noise-scale 0.06))
 
+(ps:defpsmacro cover-uniform-locations (gl program)
+  (cover-uniform-locations-form gl program))
+
+(ps:defpsmacro cover-uniform-values-object ()
+  (cover-uniform-values-form))
+
+(ps:defpsmacro cover-uniform-setters (gl locations values)
+  (cover-uniform-setters-form gl locations values))

@@ -99,21 +99,19 @@ function coverExitProgress(exitDist, nextTop) {
 function coverDrawKey(width, height, progress, exitMode) {
     return width + 'x' + height + ':' + progress.toFixed(5) + ':' + (exitMode ? 1 : 0);
 };
-function coverUniformValues(settings, progress, exitMode, pitch) {
-    return { pitch : pitch,
+function coverUniformValues(settings, progress, exitMode, pitch, width, height) {
+    return { resolution : [width, height],
+             pitch : pitch,
              progress : progress,
-             exit : exitMode ? 1 : 0,
              steps : settings.popSteps,
              group : settings.popGroup,
              jitter : settings.jitter,
              blob : settings.blob,
              noiseScale : settings.popNoiseScale,
              band : settings.band,
-             shrinkSteps : settings.shrinkSteps
+             shrinkSteps : settings.shrinkSteps,
+             exit : exitMode ? 1 : 0
            };
-};
-function coverOrder(vertical, exit) {
-    return vertical + (1 - 2 * vertical) * exit;
 };
 function coverRank(order, blob, hash, blobWeight, jitterWeight) {
     var envelope = 4 * order * (1 - order);
@@ -127,12 +125,6 @@ function coverStepped(rank, steps) {
 };
 function coverCutoff(stepped, band) {
     return (stepped + band) / (1 + band);
-};
-function coverProgress(progress, exit) {
-    return progress + (1 - 2 * progress) * exit;
-};
-function coverAlive(cutoff, progress) {
-    return progress >= cutoff ? 0 : 1;
 };
 function coverEdge(cutoff, progress, band) {
     __PS_MV_REG = [];
@@ -1015,15 +1007,14 @@ function setupAboutCover() {
                         if (key !== lastKey) {
                             lastKey = key;
                             var pitch = coverPitch(width18, settings.cellCount);
-                            var values = coverUniformValues(settings, time, exitMode, pitch);
+                            var values = coverUniformValues(settings, time, exitMode, pitch, width18, height19);
                             gl.viewport(0, 0, width18, height19);
                             gl.clearColor(0, 0, 0, 0);
                             gl.clear(gl['COLOR_BUFFER_BIT']);
                             gl.useProgram(program);
-                            gl.uniform2f(locations.resolution, width18, height19);
+                            gl.uniform2f(locations.resolution, values.resolution[0], values.resolution[1]);
                             gl.uniform1f(locations.pitch, values.pitch);
                             gl.uniform1f(locations.progress, values.progress);
-                            gl.uniform1f(locations.exit, values.exit);
                             gl.uniform1f(locations.steps, values.steps);
                             gl.uniform1f(locations.group, values.group);
                             gl.uniform1f(locations.jitter, values.jitter);
@@ -1031,6 +1022,7 @@ function setupAboutCover() {
                             gl.uniform1f(locations.noiseScale, values.noiseScale);
                             gl.uniform1f(locations.band, values.band);
                             gl.uniform1f(locations.shrinkSteps, values.shrinkSteps);
+                            gl.uniform1f(locations.exit, values.exit);
                             __PS_MV_REG = [];
                             return gl.drawArrays(gl['TRIANGLES'], 0, 3);
                         };

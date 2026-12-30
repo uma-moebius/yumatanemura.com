@@ -101,29 +101,7 @@
                                                           (ps:chain gl (disable (ps:getprop gl "BLEND")))
                                                           (ps:chain gl (disable (ps:getprop gl "CULL_FACE")))
                                                           (setf locations
-                                                                (ps:create
-                                                                 resolution
-                                                                 (ps:chain gl (get-uniform-location program "uResolution"))
-                                                                 pitch
-                                                                 (ps:chain gl (get-uniform-location program "uPitch"))
-                                                                 progress
-                                                                 (ps:chain gl (get-uniform-location program "uProgress"))
-                                                                 steps
-                                                                 (ps:chain gl (get-uniform-location program "uPopSteps"))
-                                                                 group
-                                                                 (ps:chain gl (get-uniform-location program "uPopGroup"))
-                                                                 jitter
-                                                                 (ps:chain gl (get-uniform-location program "uPopJitter"))
-                                                                 blob
-                                                                 (ps:chain gl (get-uniform-location program "uPopBlob"))
-                                                                 noise-scale
-                                                                 (ps:chain gl (get-uniform-location program "uPopNoiseScale"))
-                                                                 band
-                                                                 (ps:chain gl (get-uniform-location program "uBand"))
-                                                                 shrink-steps
-                                                                 (ps:chain gl (get-uniform-location program "uShrinkSteps"))
-                                                                 exit
-                                                                 (ps:chain gl (get-uniform-location program "uExit"))))
+                                                                (cover-uniform-locations gl program))
                                                           t)))
                                                     (progn (setf failed t) ps:false)))
                                               (progn (setf failed t) ps:false)))
@@ -152,22 +130,13 @@
                            (unless (= key last-key)
                              (setf last-key key)
                              (let* ((pitch (cover-pitch width (ps:@ settings cell-count)))
-                                    (values (cover-uniform-values settings time exit-mode pitch)))
+                                    (values (cover-uniform-values settings time exit-mode
+                                                                  pitch width height)))
                                (ps:chain gl (viewport 0 0 width height))
                                (ps:chain gl (clear-color 0 0 0 0))
                                (ps:chain gl (clear (ps:getprop gl "COLOR_BUFFER_BIT")))
                                (ps:chain gl (use-program program))
-                               (ps:chain gl (uniform2f (ps:@ locations resolution) width height))
-                               (ps:chain gl (uniform1f (ps:@ locations pitch) (ps:@ values pitch)))
-                               (ps:chain gl (uniform1f (ps:@ locations progress) (ps:@ values progress)))
-                               (ps:chain gl (uniform1f (ps:@ locations exit) (ps:@ values exit)))
-                               (ps:chain gl (uniform1f (ps:@ locations steps) (ps:@ values steps)))
-                               (ps:chain gl (uniform1f (ps:@ locations group) (ps:@ values group)))
-                               (ps:chain gl (uniform1f (ps:@ locations jitter) (ps:@ values jitter)))
-                               (ps:chain gl (uniform1f (ps:@ locations blob) (ps:@ values blob)))
-                               (ps:chain gl (uniform1f (ps:@ locations noise-scale) (ps:@ values noise-scale)))
-                               (ps:chain gl (uniform1f (ps:@ locations band) (ps:@ values band)))
-                               (ps:chain gl (uniform1f (ps:@ locations shrink-steps) (ps:@ values shrink-steps)))
+                               (cover-uniform-setters gl locations values)
                                (ps:chain gl (draw-arrays (ps:getprop gl "TRIANGLES") 0 3))))))))
                    (hide-about ()
                      (ps:chain root class-list
