@@ -1,2 +1,3 @@
 public/scene.js linguist-generated=true linguist-detectable=false
 public/boot.js linguist-generated=true linguist-detectable=false
+tests/** linguist-detectable=false
