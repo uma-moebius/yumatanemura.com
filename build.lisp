@@ -39,10 +39,13 @@
 
 (defun bundle-source (&optional (sources *sources*))
   ;; Keep generated variable names stable across repeated builds and requests.
-  (let ((parenscript:*ps-gensym-counter* 0))
+  (let ((parenscript:*ps-gensym-counter* 0)
+        (first t))
     (with-output-to-string (out)
       (dolist (name sources)
+        (unless first
+          (terpri out))
+        (setf first nil)
         (write-string (parenscript:ps-compile-file
                        (merge-pathnames name *source-directory*))
-                      out)
-        (terpri out)))))
+                      out)))))

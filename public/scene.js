@@ -1510,4 +1510,3 @@ function start() {
         };
     };
 };
-

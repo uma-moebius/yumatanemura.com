@@ -1636,4 +1636,3 @@ function setupWheelScroll() {
     };
 };
 setupWheelScroll();
-
