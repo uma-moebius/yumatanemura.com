@@ -1,7 +1,7 @@
 const fs = require("fs");
 const http = require("http");
 const path = require("path");
-const { firefox } = require("playwright");
+const { chromium } = require("playwright");
 
 const ROOT = path.join(__dirname, "..");
 const PUBLIC = path.join(ROOT, "public");
@@ -92,6 +92,11 @@ function createStaticServer() {
       sendNotFound();
       return;
     }
+    if (pathname === "/favicon.ico") {
+      response.writeHead(204, { ...GLOBAL_HEADERS, "Content-Length": 0 });
+      response.end();
+      return;
+    }
     const relative = pathname === "/" ? "/index.html" : pathname;
     const resolved = path.resolve(PUBLIC, "." + relative);
     if (resolved !== PUBLIC && !resolved.startsWith(PUBLIC + path.sep)) {
@@ -146,6 +151,33 @@ const LOCAL_MEDIA_FILES = fs.existsSync(MEDIA)
     )
   : new Set();
 
+const LIVE_MEDIA = process.env.LIVE_MEDIA === "1";
+
+function parseMediaDimensions(html) {
+  const dimensions = new Map();
+  for (const tag of html.match(/<img\b[^>]*>/g) || []) {
+    const src = /\bsrc="(https:\/\/media\.yumatanemura\.com\/[^"]+)"/.exec(tag);
+    const width = /\bwidth="(\d+)"/.exec(tag);
+    const height = /\bheight="(\d+)"/.exec(tag);
+    if (!src || !width || !height) continue;
+    const name = new URL(src[1]).pathname.replace(/^\//, "");
+    dimensions.set(name, {
+      width: Number(width[1]),
+      height: Number(height[1]),
+    });
+  }
+  return dimensions;
+}
+
+const MEDIA_DIMENSIONS = parseMediaDimensions(INDEX_HTML);
+
+function placeholderSvg(name) {
+  const size = MEDIA_DIMENSIONS.get(name) || { width: 1, height: 1 };
+  return Buffer.from(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${size.width}" height="${size.height}" viewBox="0 0 ${size.width} ${size.height}"><rect width="100%" height="100%" fill="#fff"/></svg>`,
+  );
+}
+
 async function installMediaRoute(context) {
   await context.route("https://media.yumatanemura.com/**", async (route) => {
     const url = new URL(route.request().url());
@@ -159,11 +191,23 @@ async function installMediaRoute(context) {
         });
         return;
       } catch (error) {
-        // Fall through to the live URL if the local file cannot be served.
+        // Fall through to placeholder or live URL if the local file cannot be served.
       }
     }
+    if (LIVE_MEDIA) {
+      try {
+        await route.continue();
+      } catch (error) {
+        // The page or context closed while a request was in flight.
+      }
+      return;
+    }
     try {
-      await route.continue();
+      await route.fulfill({
+        status: 200,
+        contentType: "image/svg+xml",
+        body: placeholderSvg(name),
+      });
     } catch (error) {
       // The page or context closed while a request was in flight.
     }
@@ -247,7 +291,10 @@ function attachDiagnostics(page) {
   });
   page.on("console", (message) => {
     if (message.type() === "error") {
-      state.consoleErrors.push(message.text());
+      state.consoleErrors.push({
+        text: message.text(),
+        url: message.location().url,
+      });
     }
   });
   page.on("requestfailed", (request) => {
@@ -1585,7 +1632,11 @@ async function checkHome(page, origin, label, width, height) {
               pseudo === "html::-webkit-scrollbar-track" &&
               rule.style
             ) {
+              // Chromium serializes `background: transparent` as `none`.
               declared.webkitTrack = rule.style.getPropertyValue("background");
+              if (declared.webkitTrack === "none") {
+                declared.webkitTrack = rule.style.backgroundColor;
+              }
             } else if (
               pseudo === "html::-webkit-scrollbar-thumb" &&
               rule.style
@@ -2207,6 +2258,15 @@ async function checkNotFound(context, origin, label) {
     const unexpectedHttpErrors = diagnostics.httpErrors.filter(
       (entry) => entry !== expectedHttpError,
     );
+    const expectedConsoleErrors = diagnostics.consoleErrors.filter(
+      (entry) =>
+        entry.url === origin + "/does-not-exist" &&
+        entry.text ===
+          "Failed to load resource: the server responded with a status of 404 (Not Found)",
+    );
+    const unexpectedConsoleErrors = diagnostics.consoleErrors.filter(
+      (entry) => !expectedConsoleErrors.includes(entry),
+    );
     check(
       `${label}: 404 page raises no CSP violations`,
       violations.length === 0,
@@ -2219,8 +2279,11 @@ async function checkNotFound(context, origin, label) {
     );
     check(
       `${label}: 404 page has no console errors`,
-      diagnostics.consoleErrors.length === 0,
-      diagnostics.consoleErrors,
+      unexpectedConsoleErrors.length === 0,
+      {
+        unexpected: unexpectedConsoleErrors,
+        all: diagnostics.consoleErrors,
+      },
     );
     check(
       `${label}: 404 page has no failed requests`,
@@ -2965,12 +3028,16 @@ async function main() {
     );
     failures += 1;
   }
-  if (LOCAL_MEDIA_FILES.size > 0) {
+  if (LIVE_MEDIA) {
+    console.log("# media: live https://media.yumatanemura.com");
+  } else if (LOCAL_MEDIA_FILES.size > 0) {
     console.log(
-      `# local media interception: ${LOCAL_MEDIA_FILES.size} file(s) under public/media`,
+      `# local media interception: ${LOCAL_MEDIA_FILES.size} file(s) under public/media, placeholders for the rest`,
     );
   } else {
-    console.log("# media: live https://media.yumatanemura.com");
+    console.log(
+      `# media: ${MEDIA_DIMENSIONS.size} deterministic SVG placeholder(s)`,
+    );
   }
 
   let server = null;
@@ -2978,7 +3045,16 @@ async function main() {
   try {
     const started = await startServer();
     server = started.server;
-    browser = await firefox.launch({ headless: true });
+    browser = await chromium.launch({
+      headless: true,
+      args: [
+        "--use-gl=angle",
+        "--use-angle=swiftshader",
+        "--enable-unsafe-swiftshader",
+        "--ignore-gpu-blocklist",
+        "--disable-dev-shm-usage",
+      ],
+    });
     for (const [label, width, height] of [
       ["desktop 1440x900", 1440, 900],
       ["mobile 390x844", 390, 844],
