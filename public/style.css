@@ -3,7 +3,6 @@
   --hairline: rgba(18, 18, 22, 0.08);
   --edge: clamp(20px, 4.5vw, 56px);
   --sans: "Helvetica Neue", Inter, system-ui, sans-serif;
-  --serif: "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", serif;
 }
 
 *,
@@ -98,30 +97,13 @@ canvas.is-dragging {
   opacity: 0.6;
 }
 
-.corner {
-  position: fixed;
-  z-index: 2;
-  display: flex;
-  flex-direction: column;
-  gap: 0.55em;
-  pointer-events: none;
-  color: #fff;
-  mix-blend-mode: difference;
-}
-
-.corner--tl { top: var(--edge); left: var(--edge); }
-.corner--tr { top: var(--edge); right: var(--edge); align-items: flex-end; text-align: right; }
-.corner--bl { bottom: var(--edge); left: var(--edge); }
-
 .label,
-.index__item,
 .link {
   font-family: var(--sans);
   font-size: 10px;
   text-transform: uppercase;
 }
 
-.index__item,
 .link {
   letter-spacing: 0.2em;
   color: inherit;
@@ -146,31 +128,6 @@ canvas.is-dragging {
   text-transform: none;
   mix-blend-mode: difference;
 }
-
-.name {
-  margin: 0;
-  font-family: var(--serif);
-  font-size: clamp(13px, 0.95vw, 15px);
-  font-weight: normal;
-  letter-spacing: 0.14em;
-  line-height: 1.2;
-}
-
-.caption {
-  margin: 0;
-  font-family: var(--sans);
-  font-size: 10px;
-  letter-spacing: 0.08em;
-  line-height: 1.6;
-  opacity: 0.6;
-}
-
-.index {
-  pointer-events: auto;
-}
-
-.index__item--current { opacity: 0.75; }
-.index__item--next { opacity: 0.3; }
 
 .link {
   opacity: 0.4;
@@ -534,6 +491,12 @@ html.about-pinned .about {
   }
 }
 
+footer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
 .footer__copyright {
   position: relative;
   z-index: 1;
@@ -574,11 +537,30 @@ html.about-pinned .about {
   opacity: 0.9;
 }
 
-/* Temporary: hide all copy while the visual is being shaped. */
-header .corner,
-footer .corner,
-.drag-hint {
-  display: none;
+.not-found {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  min-height: 100dvh;
+  padding: var(--edge);
+  font-family: ui-monospace, "SF Mono", Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+  font-size: 11px;
+  line-height: 1.8;
+  letter-spacing: 0.08em;
+  text-align: center;
+}
+
+.not-found p {
+  margin: 0;
+}
+
+.not-found .link {
+  font-family: inherit;
+  letter-spacing: 0.08em;
+  text-transform: none;
+  opacity: 0.6;
 }
 
 @media (max-width: 760px) {
