@@ -10,6 +10,7 @@ test: build
 	$(SBCL) --script tests/build.lisp
 	@if command -v node >/dev/null 2>&1; then \
 		node tests/properties.js && \
+		node tests/wall-layout.js && \
 		node tests/smoke.js && \
 		node tests/fallback.js && \
 		node tests/boot.js && \

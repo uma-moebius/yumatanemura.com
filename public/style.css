@@ -255,18 +255,20 @@ html.about-ready .about-stage {
 }
 
 .media__wall {
-  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(32px, 4vw, 48px);
   width: min(1020px, calc(100vw - 24px));
-  aspect-ratio: 1200 / 3387;
 }
 
 .media__group {
-  display: contents;
+  columns: 7;
+  column-gap: 12px;
 }
 
 .media__piece {
-  position: absolute;
-  margin: 0;
+  margin: 0 0 12px;
+  break-inside: avoid;
   line-height: 0;
 }
 
@@ -279,44 +281,16 @@ html.about-ready .about-stage {
   -webkit-touch-callout: none;
 }
 
-/* Desktop salon wall (design space 1200 × 3387) */
-.media__piece--a-20251125-01 { left: 2.5%; top: 1.181%; width: 32.5%; }
-.media__piece--a-20250915-01 { left: 35.8333%; top: 0.7086%; width: 20.0%; }
-.media__piece--a-20241002-01 { left: 56.6667%; top: 0.7086%; width: 16.6667%; }
-.media__piece--a-20260912-01 { left: 74.1667%; top: 0.8857%; width: 25.0%; }
-.media__piece--a-20240928-01 { left: 2.5%; top: 10.127%; width: 16.6667%; }
-.media__piece--a-20251004-01 { left: 20.0%; top: 10.5994%; width: 15.8333%; }
-.media__piece--a-20251003-01 { left: 36.6667%; top: 10.5994%; width: 30.0%; }
-.media__piece--a-20251125-02 { left: 67.5%; top: 12.9908%; width: 27.5%; }
-.media__piece--a-20260908-01 { left: 70.8333%; top: 20.6082%; width: 26.6667%; }
-.media__piece--a-20251003-02 { left: 13.3333%; top: 18.6596%; width: 22.5%; }
-.media__piece--a-20260905-01 { left: 45.0%; top: 26.4246%; width: 21.6667%; }
-.media__piece--a-20251001-01 { left: 2.5%; top: 29.5837%; width: 23.3333%; }
-.media__piece--a-20260403-01 { left: 26.6667%; top: 32.4771%; width: 25.0%; }
-.media__piece--a-20260606-01 { left: 52.5%; top: 32.4771%; width: 30.0%; }
-.media__piece--a-20260917-01 { left: 83.3333%; top: 27.9894%; width: 15.8333%; }
-.media__piece--a-20260816-01 { left: 83.3333%; top: 33.8943%; width: 15.8333%; }
-.media__piece--a-20260623-02 { left: 2.5%; top: 41.866%; width: 23.3333%; }
-.media__piece--a-20260811-01 { left: 26.6667%; top: 43.4898%; width: 27.5%; }
-.media__piece--a-20260623-01 { left: 55.0%; top: 43.4012%; width: 25.0%; }
-.media__piece--b-20250120-01 { left: 2.5%; top: 56.3921%; width: 26.9167%; }
-.media__piece--b-20250407-01 { left: 30.4167%; top: 55.5063%; width: 26.9167%; }
-.media__piece--b-20250328-01 { left: 58.3333%; top: 55.1373%; width: 40.8333%; }
-.media__piece--b-20250224-01 { left: 42.5%; top: 63.0647%; width: 14.1667%; }
-.media__piece--b-20250410-01 { left: 32.5%; top: 68.4972%; width: 33.3333%; }
-.media__piece--b-20250224-02 { left: 2.5%; top: 64.0685%; width: 19.1667%; }
-.media__piece--b-20250303-02 { left: 2.5%; top: 71.2135%; width: 11.6667%; }
-.media__piece--b-20250303-01 { left: 15.1667%; top: 71.5382%; width: 15.4167%; }
-.media__piece--b-20250410-02 { left: 2.5%; top: 77.3546%; width: 28.3333%; }
-.media__piece--b-20250428-02 { left: 2.5%; top: 83.5252%; width: 23.3333%; }
-.media__piece--b-20250430-01 { left: 2.5%; top: 93.7112%; width: 27.0833%; }
-.media__piece--b-20250424-01 { left: 75.8333%; top: 65.6628%; width: 15.8333%; }
-.media__piece--b-20250428-03 { left: 69.1667%; top: 74.6088%; width: 25.0%; }
-.media__piece--b-20250306-01 { left: 70.0%; top: 83.9976%; width: 23.3333%; }
-.media__piece--b-20250408-01 { left: 72.1667%; top: 90.4783%; width: 25.0%; }
-.media__piece--b-20250428-01 { left: 32.5%; top: 80.8385%; width: 24.1667%; }
-.media__piece--b-20250306-02 { left: 32.5%; top: 89.9321%; width: 23.0%; }
-.media__piece--b-20250317-01 { left: 56.3333%; top: 90.5816%; width: 15.0%; }
+.media__wall--packed .media__group {
+  position: relative;
+  columns: auto;
+  column-gap: normal;
+}
+
+.media__wall--packed .media__piece {
+  position: absolute;
+  margin: 0;
+}
 
 @media (max-width: 760px) {
   .media__look {
@@ -328,48 +302,17 @@ html.about-ready .about-stage {
   }
 
   .media__wall {
-    width: calc(100vw - 24px);
-    aspect-ratio: 350 / 3124;
+    gap: 28px;
   }
 
-  /* Mobile salon wall (design space 350 × 3124) */
-  .media__piece--a-20251125-01 { left: 2.2857%; top: 0.7682%; width: 54.2857%; }
-  .media__piece--a-20250915-01 { left: 64.5714%; top: 0.4481%; width: 35.4286%; }
-  .media__piece--a-20241002-01 { left: 2.2857%; top: 5.6498%; width: 30.2857%; }
-  .media__piece--a-20240928-01 { left: 34.2857%; top: 6.0819%; width: 31.4286%; }
-  .media__piece--a-20251004-01 { left: 68.5714%; top: 6.0819%; width: 29.1429%; }
-  .media__piece--a-20251003-02 { left: 2.2857%; top: 11.3316%; width: 54.2857%; }
-  .media__piece--a-20251003-01 { left: 58.8571%; top: 11.3316%; width: 41.1429%; }
-  .media__piece--a-20260912-01 { left: 64.0%; top: 18.3739%; width: 36.0%; }
-  .media__piece--a-20251125-02 { left: 2.2857%; top: 19.7503%; width: 54.2857%; }
-  .media__piece--a-20260908-01 { left: 2.2857%; top: 24.6319%; width: 42.8571%; }
-  .media__piece--a-20260905-01 { left: 48.0%; top: 24.6319%; width: 37.1429%; }
-  .media__piece--a-20251001-01 { left: 2.2857%; top: 28.5531%; width: 40.0%; }
-  .media__piece--a-20260403-01 { left: 45.1429%; top: 28.4891%; width: 48.5714%; }
-  .media__piece--a-20260606-01 { left: 2.2857%; top: 35.3713%; width: 40.0%; }
-  .media__piece--a-20260623-01 { left: 45.1429%; top: 35.3905%; width: 42.8571%; }
-  .media__piece--a-20260917-01 { left: 2.2857%; top: 40.493%; width: 30.8571%; }
-  .media__piece--a-20260816-01 { left: 35.4286%; top: 40.493%; width: 30.8571%; }
-  .media__piece--a-20260811-01 { left: 68.5714%; top: 40.493%; width: 30.8571%; }
-  .media__piece--a-20260623-02 { left: 68.5714%; top: 44.2702%; width: 29.1429%; }
-  .media__piece--b-20250120-01 { left: 2.2857%; top: 49.936%; width: 51.4286%; }
-  .media__piece--b-20250224-02 { left: 2.2857%; top: 54.4814%; width: 35.7143%; }
-  .media__piece--b-20250407-01 { left: 41.4286%; top: 54.3367%; width: 51.4286%; }
-  .media__piece--b-20250303-01 { left: 2.2857%; top: 58.8668%; width: 28.5714%; }
-  .media__piece--b-20250303-02 { left: 33.1429%; top: 58.8668%; width: 22.2857%; }
-  .media__piece--b-20250328-01 { left: 2.2857%; top: 62.6034%; width: 72.8571%; }
-  .media__piece--b-20250224-01 { left: 61.7143%; top: 58.6661%; width: 32.8571%; }
-  .media__piece--b-20250424-01 { left: 61.7143%; top: 68.63%; width: 35.7143%; }
-  .media__piece--b-20250410-02 { left: 2.2857%; top: 68.63%; width: 53.1429%; }
-  .media__piece--b-20250410-01 { left: 20.0%; top: 75.032%; width: 60.0%; }
-  .media__piece--b-20250428-02 { left: 2.2857%; top: 82.1383%; width: 38.5714%; }
-  .media__piece--b-20250428-01 { left: 43.1429%; top: 82.1383%; width: 42.8571%; }
-  .media__piece--b-20250306-01 { left: 2.2857%; top: 87.564%; width: 42.8571%; }
-  .media__piece--b-20250428-03 { left: 53.4286%; top: 87.3239%; width: 44.2857%; }
-  .media__piece--b-20250430-01 { left: 2.2857%; top: 91.4052%; width: 45.7143%; }
-  .media__piece--b-20250306-02 { left: 50.2857%; top: 92.6697%; width: 47.4286%; }
-  .media__piece--b-20250317-01 { left: 2.2857%; top: 94.5134%; width: 31.4286%; }
-  .media__piece--b-20250408-01 { left: 36.0%; top: 95.7106%; width: 51.4286%; }
+  .media__group {
+    columns: 4;
+    column-gap: 9px;
+  }
+
+  .media__piece {
+    margin: 0 0 9px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

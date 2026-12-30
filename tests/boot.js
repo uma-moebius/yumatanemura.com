@@ -82,14 +82,21 @@ check(
   JSON.stringify(publicScripts) === JSON.stringify(["boot.js", "scene.js"]),
 );
 check(
-  "the generated boot script owns the cover, media, hello and wheel setups",
+  "the generated boot script owns the cover, media, wall, hello and wheel setups",
   typeof context.setupAboutCover === "function" &&
     typeof context.setupMedia === "function" &&
+    typeof context.setupWallLayout === "function" &&
     typeof context.setupHello === "function" &&
     typeof context.setupWheelScroll === "function",
 );
 const generatedBoot = fs.readFileSync(bootPath, "utf8");
-for (const name of ["setupAboutCover", "setupMedia", "setupHello", "setupWheelScroll"]) {
+for (const name of [
+  "setupAboutCover",
+  "setupMedia",
+  "setupWallLayout",
+  "setupHello",
+  "setupWheelScroll",
+]) {
   check(
     name + " is defined and invoked once in generated boot",
     (generatedBoot.match(new RegExp("function " + name + "\\(", "g")) || []).length === 1 &&
@@ -101,20 +108,22 @@ const invocationOrder = [
   ["nav", generatedBoot.indexOf("document.querySelectorAll('[data-page]')")],
   ["cover", generatedBoot.indexOf("setupAboutCover();")],
   ["media", generatedBoot.indexOf("setupMedia();")],
+  ["wall", generatedBoot.indexOf("setupWallLayout();")],
   ["hello", generatedBoot.indexOf("setupHello();")],
   ["wheel", generatedBoot.indexOf("setupWheelScroll();")],
 ];
 check(
-  "the generated boot invokes start, nav, cover, media, hello and wheel in order",
+  "the generated boot invokes start, nav, cover, media, wall, hello and wheel in order",
   invocationOrder.every(([, position]) => position >= 0) &&
     invocationOrder.every(
       ([, position], index) => index === 0 || position > invocationOrder[index - 1][1],
     ),
 );
 check(
-  "media setup is invoked before hello setup",
+  "media setup is invoked before wall setup, which runs before hello setup",
   generatedBoot.indexOf("setupMedia();") >= 0 &&
-    generatedBoot.indexOf("setupMedia();") < generatedBoot.indexOf("setupHello();"),
+    generatedBoot.indexOf("setupMedia();") < generatedBoot.indexOf("setupWallLayout();") &&
+    generatedBoot.indexOf("setupWallLayout();") < generatedBoot.indexOf("setupHello();"),
 );
 check("about is observed", observed === about);
 check(

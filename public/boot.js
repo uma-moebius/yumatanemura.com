@@ -237,6 +237,654 @@ function helloMask(settings, progress, reverse, rect, viewportWidth, viewportHei
     };
 };
 
+function wallModeSettings(mode) {
+    return mode === 'mobile' ? { gap : 9,
+                            refWidth : 366,
+                            heightCap : 553.5,
+                            autoAspect : 0.92,
+                            autoCycle : 4,
+                            areaResolution : 16,
+                            autoSmallMin : 4500,
+                            autoSmallMax : 7500,
+                            xsMin : 8200,
+                            xsMax : 11800,
+                            autoLargeMin : 12500,
+                            autoLargeMax : 17500,
+                            sMin : 18500,
+                            sMax : 23500,
+                            mMin : 24500,
+                            mMax : 31500,
+                            lMin : 58000,
+                            lMax : 82000,
+                            xlMin : 117000,
+                            xlMax : 153000
+                          } : { gap : 12,
+                                refWidth : 1020,
+                                heightCap : 6108 / 7,
+                                autoAspect : 0.92,
+                                autoCycle : 4,
+                                areaResolution : 16,
+                                autoSmallMin : 14000,
+                                autoSmallMax : 22000,
+                                xsMin : 24000,
+                                xsMax : 32000,
+                                autoLargeMin : 36000,
+                                autoLargeMax : 46000,
+                                sMin : 48000,
+                                sMax : 62000,
+                                mMin : 68000,
+                                mMax : 96000,
+                                lMin : 165000,
+                                lMax : 225000,
+                                xlMin : 337500,
+                                xlMax : 445500
+                              };
+};
+function wallIdHash(id) {
+    var hash = 7;
+    for (var i = 0; i < id.length; i += 1) {
+        hash = ((hash * 31 + id.charCodeAt(i)) % 997 + 997) % 997;
+    };
+    return hash;
+};
+function wallAspect(item) {
+    var aspect6 = item.aspect;
+    __PS_MV_REG = [];
+    return aspect6 && aspect6 > 0 ? aspect6 : Math.max(1, item.width || 1) / Math.max(1, item.height || 1);
+};
+function wallPickArea(hash, low, high, resolution) {
+    var steps = Math.max(1, resolution - 1);
+    __PS_MV_REG = [];
+    return low + (high - low) * (((hash % resolution + resolution) % resolution) / steps);
+};
+function wallTargetArea(item, aspect, settings) {
+    var n9;
+    var hint7 = item.hint;
+    var hash = wallIdHash(item.id || '');
+    var resolution = settings.areaResolution;
+    var pick = function (low, high) {
+        __PS_MV_REG = [];
+        return wallPickArea(hash, low, high, resolution);
+    };
+    if (hint7 && hint7 === 'xs') {
+        __PS_MV_REG = [];
+        return pick(settings.xsMin, settings.xsMax);
+    } else if (hint7 && hint7 === 's') {
+        __PS_MV_REG = [];
+        return pick(settings.sMin, settings.sMax);
+    } else if (hint7 && hint7 === 'm') {
+        __PS_MV_REG = [];
+        return pick(settings.mMin, settings.mMax);
+    } else if (hint7 && hint7 === 'l') {
+        __PS_MV_REG = [];
+        return pick(settings.lMin, settings.lMax);
+    } else if (hint7 && hint7 === 'xl') {
+        __PS_MV_REG = [];
+        return pick(settings.xlMin, settings.xlMax);
+    } else {
+        if (aspect >= settings.autoAspect && (n9 = settings.autoCycle, (hash % n9 + n9) % n9) !== 0) {
+            __PS_MV_REG = [];
+            return pick(settings.autoLargeMin, settings.autoLargeMax);
+        } else {
+            __PS_MV_REG = [];
+            return pick(settings.autoSmallMin, settings.autoSmallMax);
+        };
+    };
+};
+function wallItemSize(item, width, settings) {
+    var aspect = wallAspect(item);
+    var scale = width / settings.refWidth;
+    var area = wallTargetArea(item, aspect, settings) * scale * scale;
+    var w = Math.sqrt(area * aspect);
+    var h = Math.sqrt(area / aspect);
+    var cap = settings.heightCap * scale;
+    var fit = Math.min(1, width / w, cap / h);
+    __PS_MV_REG = [];
+    return { w : w * fit, h : h * fit };
+};
+function wallAffinityKeys(item) {
+    var affinity10 = item.affinity;
+    var keys = [];
+    if (affinity10 && affinity10.length > 0) {
+        var tokens = affinity10.trim().split(/\s+/);
+        for (var i = 0; i < tokens.length; i += 1) {
+            var token = tokens[i];
+            if (token.length > 0 && keys.indexOf(token) < 0) {
+                keys.push(token);
+            };
+        };
+    };
+    return keys;
+};
+function wallAffinityKey(item) {
+    var keys = wallAffinityKeys(item);
+    __PS_MV_REG = [];
+    return keys.length > 0 ? keys[0] : '';
+};
+function wallAffinityGroups(items) {
+    var groups = [];
+    var loose = [];
+    for (var i = 0; i < items.length; i += 1) {
+        (function () {
+            var keys = wallAffinityKeys(items[i]);
+            if (keys.length > 0) {
+                for (var k = 0; k < keys.length; k += 1) {
+                    (function () {
+                        var key = keys[k];
+                        var group = groups.find(function (g) {
+                            return g.key === key;
+                        });
+                        return group ? group.members.push(i) : groups.push({ key : key, members : [i] });
+                    })();
+                };
+            } else {
+                __PS_MV_REG = [];
+                return loose.push({ key : '', members : [i] });
+            };
+        })();
+    };
+    __PS_MV_REG = [];
+    return groups.concat(loose);
+};
+function wallBasicOrder(sizes, count, metric) {
+    var order = [];
+    for (var i = 0; i < count; i += 1) {
+        order.push(i);
+    };
+    order.sort(function (a, b) {
+        var sa = sizes[a];
+        var sb = sizes[b];
+        var va = metric === 0 ? sa.w * sa.h : (metric === 1 ? sa.w + sa.h : sa.w);
+        var vb = metric === 0 ? sb.w * sb.h : (metric === 1 ? sb.w + sb.h : sb.w);
+        return va !== vb ? vb - va : a - b;
+    });
+    return order;
+};
+function wallGroupOrder(sizes, groups, items, sumMode) {
+    var order = [];
+    var ranked = [];
+    for (var g = 0; g < groups.length; g += 1) {
+        var group = groups[g];
+        var key11 = group.key;
+        var allMembers = group.members;
+        var members = [];
+        var firstIndex = 0;
+        var maxArea = 0;
+        var sumArea = 0;
+        for (var k = 0; k < allMembers.length; k += 1) {
+            var index = allMembers[k];
+            if (key11.length === 0 || wallAffinityKey(items[index]) === key11) {
+                members.push(index);
+            };
+        };
+        if (members.length > 0) {
+            firstIndex = members[0];
+            for (var k = 0; k < members.length; k += 1) {
+                var s = sizes[members[k]];
+                var area = s.w * s.h;
+                maxArea = Math.max(maxArea, area);
+                sumArea += area;
+            };
+            members.sort(function (a, b) {
+                var keysA = wallAffinityKeys(items[a]).length;
+                var keysB = wallAffinityKeys(items[b]).length;
+                var areaA = sizes[a].w * sizes[a].h;
+                var areaB = sizes[b].w * sizes[b].h;
+                if (keysA !== keysB) {
+                    __PS_MV_REG = [];
+                    return keysB - keysA;
+                } else if (areaA !== areaB) {
+                    __PS_MV_REG = [];
+                    return areaB - areaA;
+                } else {
+                    __PS_MV_REG = [];
+                    return a - b;
+                };
+            });
+            ranked.push({ members : members,
+                          area : sumMode ? sumArea : maxArea,
+                          firstIndex : firstIndex
+                        });
+        };
+    };
+    ranked.sort(function (a, b) {
+        var va = a.area;
+        var vb = b.area;
+        return va !== vb ? vb - va : a.firstIndex - b.firstIndex;
+    });
+    for (var g = 0; g < ranked.length; g += 1) {
+        var members11 = ranked[g].members;
+        for (var k = 0; k < members11.length; k += 1) {
+            order.push(members11[k]);
+        };
+    };
+    __PS_MV_REG = [];
+    return order;
+};
+function wallCandidateOrders(items, width, settings) {
+    var count = items.length;
+    var sizes = [];
+    var groups = wallAffinityGroups(items);
+    for (var i = 0; i < count; i += 1) {
+        sizes[i] = wallItemSize(items[i], width, settings);
+    };
+    __PS_MV_REG = [];
+    return { sizes : sizes,
+             groups : groups,
+             orders : [wallBasicOrder(sizes, count, 0), wallBasicOrder(sizes, count, 1), wallBasicOrder(sizes, count, 2), wallGroupOrder(sizes, groups, items, false), wallGroupOrder(sizes, groups, items, true)]
+           };
+};
+function wallRectContains(inner, outer) {
+    return inner.x >= outer.x - 0.000001 && inner.y >= outer.y - 0.000001 && inner.x + inner.w <= outer.x + outer.w + 0.000001 && inner.y + inner.h <= outer.y + outer.h + 0.000001;
+};
+function wallRectSame(a, b) {
+    __PS_MV_REG = [];
+    return Math.abs(a.x - b.x) <= 0.000001 && Math.abs(a.y - b.y) <= 0.000001 && Math.abs(a.w - b.w) <= 0.000001 && Math.abs(a.h - b.h) <= 0.000001;
+};
+function wallPruneRects(rects) {
+    var kept = [];
+    for (var i = 0; i < rects.length; i += 1) {
+        var r = rects[i];
+        var drop = false;
+        if (r.w <= 0.000001 || r.h <= 0.000001) {
+            drop = true;
+        };
+        if (!drop) {
+            for (var j = 0; j < rects.length; j += 1) {
+                if (!drop) {
+                    if (i !== j) {
+                        var o = rects[j];
+                        if (wallRectContains(r, o)) {
+                            if (wallRectSame(r, o)) {
+                                if (j < i) {
+                                    drop = true;
+                                };
+                            } else {
+                                drop = true;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        if (!drop) {
+            kept.push(r);
+        };
+    };
+    kept.sort(function (a, b) {
+        if (a.x !== b.x) {
+            return a.x - b.x;
+        } else if (a.y !== b.y) {
+            return a.y - b.y;
+        } else if (a.w !== b.w) {
+            return a.w - b.w;
+        } else {
+            return a.h - b.h;
+        };
+    });
+    __PS_MV_REG = [];
+    return kept;
+};
+function wallSplitRects(rects, x, y, fw, fh) {
+    var pieces = [];
+    var eps = 0.000001;
+    var px2 = x + fw;
+    var py2 = y + fh;
+    for (var i = 0; i < rects.length; i += 1) {
+        var r = rects[i];
+        var rx = r.x;
+        var ry = r.y;
+        var rw = r.w;
+        var rh = r.h;
+        var rx2 = rx + rw;
+        var ry2 = ry + rh;
+        if (x >= rx2 - eps || px2 <= rx + eps || y >= ry2 - eps || py2 <= ry + eps) {
+            pieces.push(r);
+        } else {
+            if (x > rx + eps) {
+                pieces.push({ x : rx,
+                              y : ry,
+                              w : x - rx,
+                              h : rh
+                            });
+            };
+            if (px2 < rx2 - eps) {
+                pieces.push({ x : px2,
+                              y : ry,
+                              w : rx2 - px2,
+                              h : rh
+                            });
+            };
+            if (y > ry + eps) {
+                pieces.push({ x : rx,
+                              y : ry,
+                              w : rw,
+                              h : y - ry
+                            });
+            };
+            if (py2 < ry2 - eps) {
+                pieces.push({ x : rx,
+                              y : py2,
+                              w : rw,
+                              h : ry2 - py2
+                            });
+            };
+        };
+    };
+    __PS_MV_REG = [];
+    return wallPruneRects(pieces);
+};
+function wallRectEdgeDistance(ax, ay, aw, ah, bx, by, bw, bh) {
+    var dx = Math.max(0, bx - (ax + aw), ax - (bx + bw));
+    var dy = Math.max(0, by - (ay + ah), ay - (by + bh));
+    __PS_MV_REG = [];
+    return Math.sqrt(dx * dx + dy * dy);
+};
+function wallAffinityExcess(placed, keys, cx, cy, fw, fh, gap) {
+    var excess = 0;
+    for (var k = 0; k < keys.length; k += 1) {
+        var key = keys[k];
+        var nearest = -1;
+        for (var i = 0; i < placed.length; i += 1) {
+            var p = placed[i];
+            if (p.keys.indexOf(key) >= 0) {
+                var d = wallRectEdgeDistance(cx, cy, fw, fh, p.x, p.y, p.w, p.h);
+                if (nearest < 0 || d < nearest) {
+                    nearest = d;
+                };
+            };
+        };
+        if (nearest >= 0) {
+            excess += Math.max(0, nearest - gap);
+        };
+    };
+    __PS_MV_REG = [];
+    return excess;
+};
+function wallSharesAffinityKeyP(keys, otherKeys) {
+    var shared = false;
+    for (var i = 0; i < keys.length; i += 1) {
+        if (shared || otherKeys.indexOf(keys[i]) >= 0) {
+            shared = true;
+        };
+    };
+    return shared;
+};
+function wallCandidateBetterP(a, b) {
+    if (!b) {
+        return true;
+    } else {
+        if (a.score !== b.score) {
+            return a.score < b.score;
+        } else if (a.resWidth !== b.resWidth) {
+            return a.resWidth < b.resWidth;
+        } else if (a.resArea !== b.resArea) {
+            return a.resArea < b.resArea;
+        } else if (Math.abs(a.centerDist - b.centerDist) > 0.0000001) {
+            __PS_MV_REG = [];
+            return a.centerDist < b.centerDist;
+        } else if (a.x !== b.x) {
+            __PS_MV_REG = [];
+            return a.x < b.x;
+        } else if (a.side !== b.side) {
+            __PS_MV_REG = [];
+            return a.side < b.side;
+        } else {
+            __PS_MV_REG = [];
+            return a.order < b.order;
+        };
+    };
+};
+function wallPackCandidate(items, sizes, order, width, gap) {
+    var count = items.length;
+    var usable = width + gap;
+    var bound = 0;
+    var free = [];
+    var placements = [];
+    var placed = [];
+    var anchor = null;
+    var height = 0;
+    for (var i = 0; i < count; i += 1) {
+        bound += sizes[i].h + gap;
+    };
+    if (count > 0) {
+        free.push({ x : 0,
+                    y : 0,
+                    w : usable,
+                    h : bound
+                  });
+    };
+    for (var step = 0; step < count; step += 1) {
+        var index = order[step];
+        var item = items[index];
+        var size = sizes[index];
+        var w11 = size.w;
+        var h12 = size.h;
+        var fw = w11 + gap;
+        var fh = h12 + gap;
+        var keys = wallAffinityKeys(item);
+        var best = step === 0 ? { x : (width - w11) / 2,
+                            y : 0,
+                            score : 0,
+                            resWidth : usable - fw,
+                            resArea : usable * bound - fw * fh,
+                            centerDist : 0,
+                            side : 0,
+                            order : 0
+                          } : null;
+        var candidateOrder = 0;
+        var minExcess = null;
+        if (step > 0) {
+            for (var ri = 0; ri < free.length; ri += 1) {
+                var fr = free[ri];
+                var fx = fr.x;
+                var fy = fr.y;
+                var fwidth = fr.w;
+                var fheight = fr.h;
+                if (fwidth + 0.000001 >= fw && fheight + 0.000001 >= fh) {
+                    var leftX = fx;
+                    var rightX = (fx + fwidth) - fw;
+                    for (var side = 0; side < 2; side += 1) {
+                        var cx = side === 0 ? leftX : rightX;
+                        if (side === 0 || Math.abs(cx - leftX) > 0.000000001) {
+                            var cy = fy;
+                            var sameSideOnly = anchor && wallSharesAffinityKeyP(keys, anchor.keys) && cy + 0.000001 < anchor.y + anchor.h;
+                            var allowed = !sameSideOnly || cx + w11 / 2 < width / 2 - 0.000001;
+                            if (allowed) {
+                                var excess = wallAffinityExcess(placed, keys, cx, cy, w11, h12, gap);
+                                if (minExcess == null || excess < minExcess - 0.000000001) {
+                                    minExcess = excess;
+                                    best = null;
+                                };
+                                if (excess <= minExcess + 0.000000001) {
+                                    var score = cy + 8 * excess;
+                                    var centerDist = Math.abs((cx + w11 / 2) - width / 2);
+                                    var cand = { x : cx,
+                                                 y : cy,
+                                                 score : score,
+                                                 resWidth : fwidth - fw,
+                                                 resArea : fwidth * fheight - fw * fh,
+                                                 centerDist : centerDist,
+                                                 side : side,
+                                                 order : candidateOrder
+                                               };
+                                    if (wallCandidateBetterP(cand, best)) {
+                                        best = cand;
+                                    };
+                                    ++candidateOrder;
+                                };
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        if (!best) {
+            best = { x : 0,
+                  y : height,
+                  score : 0,
+                  resWidth : 0,
+                  resArea : 0,
+                  centerDist : 0,
+                  side : 0,
+                  order : 0
+                };
+        };
+        if (step === 0 && keys.length > 0) {
+            anchor = { x : best.x,
+                    y : best.y,
+                    w : w11,
+                    h : h12,
+                    keys : keys
+                  };
+        };
+        placed.push({ x : best.x,
+                      y : best.y,
+                      w : w11,
+                      h : h12,
+                      keys : keys
+                    });
+        placements[index] = { id : item.id,
+                           x : best.x,
+                           y : best.y,
+                           w : w11,
+                           h : h12
+                         };
+        height = Math.max(height, best.y + h12);
+        free = wallSplitRects(free, best.x, best.y, fw, fh);
+        if (step === 0) {
+            var offset = 3 * gap;
+            var raised = [];
+            for (var ri = 0; ri < free.length; ri += 1) {
+                var fr13 = free[ri];
+                if (Math.abs(fr13.y) <= 0.000000001) {
+                    if (fr13.h > offset) {
+                        raised.push({ x : fr13.x,
+                                      y : offset,
+                                      w : fr13.w,
+                                      h : fr13.h - offset
+                                    });
+                    };
+                } else {
+                    raised.push(fr13);
+                };
+            };
+            free = wallPruneRects(raised);
+        };
+    };
+    __PS_MV_REG = [];
+    return { height : height, placements : placements };
+};
+function wallRectDistance(a, b) {
+    __PS_MV_REG = [];
+    return wallRectEdgeDistance(a.x, a.y, a.w, a.h, b.x, b.y, b.w, b.h);
+};
+function wallMstMaxEdge(rects) {
+    var count = rects.length;
+    if (count < 2) {
+        return 0;
+    } else {
+        var used = [];
+        var best = [];
+        var maxEdge = 0;
+        for (var i = 0; i < count; i += 1) {
+            used.push(false);
+            best.push(0);
+        };
+        used[0] = true;
+        for (var i = 0; i < count; i += 1) {
+            best[i] = wallRectDistance(rects[0], rects[i]);
+        };
+        for (var step = 0; step < count - 1; step += 1) {
+            var next = -1;
+            var nextEdge = 0;
+            for (var i = 0; i < count; i += 1) {
+                if (!used[i]) {
+                    if (next < 0 || best[i] < nextEdge) {
+                        next = i;
+                        nextEdge = best[i];
+                    };
+                };
+            };
+            used[next] = true;
+            maxEdge = Math.max(maxEdge, nextEdge);
+            for (var i = 0; i < count; i += 1) {
+                if (!used[i]) {
+                    var d = wallRectDistance(rects[next], rects[i]);
+                    if (d < best[i]) {
+                        best[i] = d;
+                    };
+                };
+            };
+        };
+        __PS_MV_REG = [];
+        return maxEdge;
+    };
+};
+function wallAffinityPenalty(items, placements, gap, groups) {
+    var groups11 = groups || wallAffinityGroups(items);
+    var penalty = 0;
+    for (var g = 0; g < groups11.length; g += 1) {
+        var key12 = groups11[g].key;
+        var members13 = groups11[g].members;
+        if (key12.length > 0 && members13.length >= 2) {
+            var rects = [];
+            for (var k = 0; k < members13.length; k += 1) {
+                rects.push(placements[members13[k]]);
+            };
+            penalty += Math.max(0, wallMstMaxEdge(rects) - gap);
+        };
+    };
+    __PS_MV_REG = [];
+    return penalty;
+};
+function wallLayoutScore(items, placements, height, width, gap, groups) {
+    var count = items.length;
+    var areaSum = 0;
+    var cxSum = 0;
+    for (var i = 0; i < count; i += 1) {
+        var p = placements[i];
+        var area = p.w * p.h;
+        areaSum += area;
+        cxSum += (p.x + p.w / 2) * area;
+    };
+    var centroid = areaSum > 0 ? cxSum / areaSum : 0;
+    __PS_MV_REG = [];
+    return height + Math.abs(centroid - width / 2) + 2 * wallAffinityPenalty(items, placements, gap, groups);
+};
+function wallLayout(items, width, gap, settings) {
+    var settings12 = settings || wallModeSettings('desktop');
+    var width13 = Math.max(1, width || 1);
+    var gap14 = Math.max(0, gap || 0);
+    var count = items.length;
+    if (count === 0) {
+        __PS_MV_REG = [];
+        return { height : 0, placements : [] };
+    } else {
+        var computed = wallCandidateOrders(items, width13, settings12);
+        var sizes15 = computed.sizes;
+        var groups16 = computed.groups;
+        var orders17 = computed.orders;
+        var best = null;
+        var bestScore = 0;
+        for (var c = 0; c < orders17.length; c += 1) {
+            var layout = wallPackCandidate(items, sizes15, orders17[c], width13, gap14);
+            var score = wallLayoutScore(items, layout.placements, layout.height, width13, gap14, groups16);
+            if (!best || score < bestScore) {
+                best = layout;
+                bestScore = score;
+            };
+        };
+        __PS_MV_REG = [];
+        return best;
+    };
+};
+function wallLayoutMode(items, width, mode) {
+    var settings = wallModeSettings(mode);
+    __PS_MV_REG = [];
+    return wallLayout(items, width, settings.gap, settings);
+};
+
 function setupAboutCover() {
     if (typeof window !== 'undefined' && typeof document !== 'undefined' && typeof window.matchMedia === 'function' && typeof window.addEventListener === 'function') {
         var root = document.documentElement;
@@ -349,23 +997,23 @@ function setupAboutCover() {
                     if (init()) {
                         var rect = cover.getBoundingClientRect();
                         var size = coverCanvasSize(rect.width, rect.height, window.devicePixelRatio, settings.maxDpr);
-                        var width6 = size.width;
-                        var height7 = size.height;
-                        if (cover.width !== width6 || cover.height !== height7) {
-                            cover.width = width6;
-                            cover.height = height7;
+                        var width18 = size.width;
+                        var height19 = size.height;
+                        if (cover.width !== width18 || cover.height !== height19) {
+                            cover.width = width18;
+                            cover.height = height19;
                         };
                         var exitFlag = exitMode ? 1 : 0;
-                        var key = coverDrawKey(width6, height7, time, exitMode);
+                        var key = coverDrawKey(width18, height19, time, exitMode);
                         if (key !== lastKey) {
                             lastKey = key;
-                            var pitch = coverPitch(width6, settings.cellCount);
+                            var pitch = coverPitch(width18, settings.cellCount);
                             var values = coverUniformValues(settings, time, exitMode, pitch);
-                            gl.viewport(0, 0, width6, height7);
+                            gl.viewport(0, 0, width18, height19);
                             gl.clearColor(0, 0, 0, 0);
                             gl.clear(gl['COLOR_BUFFER_BIT']);
                             gl.useProgram(program);
-                            gl.uniform2f(locations.resolution, width6, height7);
+                            gl.uniform2f(locations.resolution, width18, height19);
                             gl.uniform1f(locations.pitch, values.pitch);
                             gl.uniform1f(locations.progress, values.progress);
                             gl.uniform1f(locations.exit, values.exit);
@@ -400,8 +1048,8 @@ function setupAboutCover() {
                         root.classList.add('about-ready');
                         var rect = stage.getBoundingClientRect();
                         var height = window.innerHeight || 1;
-                        var pin8 = height * settings.pin;
-                        var top9 = rect.top;
+                        var pin20 = height * settings.pin;
+                        var top21 = rect.top;
                         var next = document.getElementById('media');
                         var nextTop = next ? next.getBoundingClientRect().top : Number['POSITIVE_INFINITY'];
                         if (nextTop <= 0.75) {
@@ -409,7 +1057,7 @@ function setupAboutCover() {
                             cover.hidden = true;
                             __PS_MV_REG = [];
                             return lastKey = '';
-                        } else if (top9 > pin8) {
+                        } else if (top21 > pin20) {
                             root.classList.remove('about-pinned', 'about-revealed');
                             cover.hidden = true;
                             __PS_MV_REG = [];
@@ -417,7 +1065,7 @@ function setupAboutCover() {
                         } else {
                             root.classList.remove('about-revealed');
                             root.classList.add('about-pinned');
-                            var enterT = coverEnterProgress(pin8, top9);
+                            var enterT = coverEnterProgress(pin20, top21);
                             if (enterT < 1) {
                                 if (cover.hidden) {
                                     cover.hidden = false;
@@ -479,8 +1127,8 @@ function setupMedia() {
                 var timers = [];
                 var cursorTimer = 0;
                 var clearTimers = function () {
-                    for (var id = null, _js_idx10 = 0; _js_idx10 < timers.length; _js_idx10 += 1) {
-                        id = timers[_js_idx10];
+                    for (var id = null, _js_idx22 = 0; _js_idx22 < timers.length; _js_idx22 += 1) {
+                        id = timers[_js_idx22];
                         window.clearTimeout(id);
                     };
                     return timers = [];
@@ -567,6 +1215,135 @@ function setupMedia() {
 };
 setupMedia();
 
+function wallPositive(value) {
+    var number = window.parseFloat(value);
+    return number > 0 && number < Number['POSITIVE_INFINITY'] ? number : 0;
+};
+function wallPieceRecord(piece) {
+    var img = piece.querySelector('img');
+    var width = img ? wallPositive(img.getAttribute('width')) : 0;
+    var height = img ? wallPositive(img.getAttribute('height')) : 0;
+    var classes = piece.getAttribute('class') || '';
+    var mark = classes.lastIndexOf('--');
+    var record = { element : piece,
+                   img : img,
+                   id : mark >= 0 ? classes.slice(mark + 2) : classes,
+                   hint : piece.getAttribute('data-size'),
+                   affinity : piece.getAttribute('data-affinity'),
+                   width : width,
+                   height : height,
+                   needsLoad : false
+                 };
+    if (img && (width <= 0 || height <= 0)) {
+        var naturalWidth23 = wallPositive(img.naturalWidth);
+        var naturalHeight24 = wallPositive(img.naturalHeight);
+        if (naturalWidth23 > 0 && naturalHeight24 > 0) {
+            record.width = naturalWidth23;
+            record.height = naturalHeight24;
+        } else {
+            record.width = 1;
+            record.height = 1;
+            record.needsLoad = true;
+        };
+    };
+    __PS_MV_REG = [];
+    return record;
+};
+function watchWallPiece(piece, onLoad) {
+    var img25 = piece.img;
+    if (piece.needsLoad && img25 && typeof img25.addEventListener === 'function') {
+        return img25.addEventListener('load', function () {
+            var width = wallPositive(img25.naturalWidth);
+            var height = wallPositive(img25.naturalHeight);
+            if (width > 0 && height > 0) {
+                piece.width = width;
+                piece.height = height;
+                piece.needsLoad = false;
+                __PS_MV_REG = [];
+                return onLoad();
+            };
+        });
+    };
+};
+function wallPx(value) {
+    return value + 'px';
+};
+function applyWallGroup(group, width, mode) {
+    var result = wallLayoutMode(group.pieces, width, mode);
+    var placements26 = result.placements;
+    var element27 = group.element;
+    var pieces28 = group.pieces;
+    element27.style.height = wallPx(result.height);
+    for (var i = 0; i < placements26.length; i += 1) {
+        var placement = placements26[i];
+        var piece = pieces28[i];
+        piece.element.style.left = wallPx(placement.x);
+        piece.element.style.top = wallPx(placement.y);
+        piece.element.style.width = wallPx(placement.w);
+    };
+};
+function setupWallLayout() {
+    if (typeof window !== 'undefined' && typeof document !== 'undefined' && typeof window.matchMedia === 'function' && typeof window.addEventListener === 'function' && typeof document.querySelector === 'function' && typeof document.querySelectorAll === 'function') {
+        var wall = document.querySelector('.media__wall');
+        var groupNodes = document.querySelectorAll('.media__group');
+        if (wall && groupNodes && groupNodes.length > 0) {
+            var query = window.matchMedia('(max-width: 760px)');
+            if (query && typeof query.matches === 'boolean') {
+                var groups = [];
+                var revision = 0;
+                var lastKey = '';
+                for (var i = 0; i < groupNodes.length; i += 1) {
+                    var element = groupNodes[i];
+                    var pieceNodes = groupNodes[i].querySelectorAll('.media__piece');
+                    var pieces = [];
+                    for (var j = 0; j < pieceNodes.length; j += 1) {
+                        pieces.push(wallPieceRecord(pieceNodes[j]));
+                    };
+                    if (pieces.length > 0) {
+                        groups.push({ element : element, pieces : pieces });
+                    };
+                };
+                if (groups.length > 0) {
+                    var sync = function () {
+                        var width = Math.max(0, wall.clientWidth);
+                        var mode = query.matches ? 'mobile' : 'desktop';
+                        var key = mode + ':' + width + ':' + revision;
+                        if (width > 0 && key !== lastKey) {
+                            lastKey = key;
+                            for (var i = 0; i < groups.length; i += 1) {
+                                applyWallGroup(groups[i], width, mode);
+                            };
+                            __PS_MV_REG = [];
+                            return wall.classList.add('media__wall--packed');
+                        };
+                    };
+                    window.addEventListener('resize', sync);
+                    if (typeof query.addEventListener === 'function') {
+                        query.addEventListener('change', sync);
+                    } else {
+                        if (typeof query.addListener === 'function') {
+                            query.addListener(sync);
+                        };
+                    };
+                    for (var g = 0; g < groups.length; g += 1) {
+                        var pieces29 = groups[g].pieces;
+                        for (var i = 0; i < pieces29.length; i += 1) {
+                            watchWallPiece(pieces29[i], function () {
+                                ++revision;
+                                __PS_MV_REG = [];
+                                return sync();
+                            });
+                        };
+                    };
+                    __PS_MV_REG = [];
+                    return sync();
+                };
+            };
+        };
+    };
+};
+setupWallLayout();
+
 function setupHello() {
     if (typeof window !== 'undefined' && typeof document !== 'undefined' && typeof window.matchMedia === 'function' && typeof window.addEventListener === 'function') {
         var hello = document.getElementById('hello');
@@ -598,8 +1375,8 @@ function setupHello() {
                     var height = window.innerHeight || 1;
                     var rect = line.getBoundingClientRect();
                     var result = helloMask(settings, progress, reverse, rect, width, height, window.devicePixelRatio);
-                    var count11 = result.count;
-                    if (count11 === 0) {
+                    var count29 = result.count;
+                    if (count29 === 0) {
                         clearMask();
                         __PS_MV_REG = [];
                         return 0;
@@ -613,12 +1390,12 @@ function setupHello() {
                         line.style.maskSize = '100% 100%';
                         line.style.maskMode = 'alpha';
                         __PS_MV_REG = [];
-                        return count11;
+                        return count29;
                     };
                 };
                 var clearTimers = function () {
-                    for (var id = null, _js_idx12 = 0; _js_idx12 < timers.length; _js_idx12 += 1) {
-                        id = timers[_js_idx12];
+                    for (var id = null, _js_idx30 = 0; _js_idx30 < timers.length; _js_idx30 += 1) {
+                        id = timers[_js_idx30];
                         window.clearTimeout(id);
                     };
                     return timers = [];
@@ -745,9 +1522,9 @@ function setupHello() {
                                         return clearMask();
                                     } else {
                                         hello.hidden = false;
-                                        var count13 = updateMask(wipeT, false);
+                                        var count31 = updateMask(wipeT, false);
                                         __PS_MV_REG = [];
-                                        return count13 === 0 ? (hello.hidden = true) : null;
+                                        return count31 === 0 ? (hello.hidden = true) : null;
                                     };
                                 };
                             };
