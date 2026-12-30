@@ -1,0 +1,8 @@
+/* Loaded only when scripting is disabled. */
+#scene,
+#scene-spacer,
+#hello,
+#drag-hint,
+#scene-fallback {
+  display: none !important;
+}

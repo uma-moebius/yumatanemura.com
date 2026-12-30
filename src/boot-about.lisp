@@ -169,57 +169,66 @@
                                (ps:chain gl (uniform1f (ps:@ locations band) (ps:@ values band)))
                                (ps:chain gl (uniform1f (ps:@ locations shrink-steps) (ps:@ values shrink-steps)))
                                (ps:chain gl (draw-arrays (ps:getprop gl "TRIANGLES") 0 3))))))))
-                   (deactivate ()
+                   (hide-about ()
                      (ps:chain root class-list
                                (remove "about-ready" "about-pinned" "about-revealed"))
                      (setf (ps:@ cover hidden) t)
                      (setf last-key ""))
+                   (deactivate ()
+                     (ps:chain root class-list (remove "about-layout"))
+                     (hide-about))
                    (sync ()
                      (cond
                        ((ps:@ query matches) (deactivate))
                        (failed (deactivate))
-                       ((not (init)) (deactivate))
                        (t
-                        (ps:chain root class-list (add "about-ready"))
+                        ;; Keep the document layout stable while the cover is not initialized.
+                        (ps:chain root class-list (add "about-layout"))
                         (let* ((rect (ps:chain stage (get-bounding-client-rect)))
                                (height (or (ps:@ window inner-height) 1))
                                (pin (* height (ps:@ settings pin)))
-                               (top (ps:@ rect top))
-                               (next (ps:chain document (get-element-by-id "media")))
-                               (next-top (if next
-                                             (ps:@ (ps:chain next (get-bounding-client-rect)) top)
-                                             (ps:getprop |Number| "POSITIVE_INFINITY"))))
+                               (top (ps:@ rect top)))
                           (cond
-                            ((<= next-top 0.75)
-                             (ps:chain root class-list
-                                       (remove "about-pinned" "about-revealed"))
-                             (setf (ps:@ cover hidden) t)
-                             (setf last-key ""))
-                            ((> top pin)
-                             (ps:chain root class-list
-                                       (remove "about-pinned" "about-revealed"))
-                             (setf (ps:@ cover hidden) t)
-                             (setf last-key ""))
+                            ;; Start the context shortly before the stage enters the viewport.
+                            ((> top (* height 1.25)) (hide-about))
+                            ((not (init)) (deactivate))
                             (t
-                             (ps:chain root class-list (remove "about-revealed"))
-                             (ps:chain root class-list (add "about-pinned"))
-                             (let ((enter-t (cover-enter-progress pin top)))
-                               (if (< enter-t 1)
-                                   (progn
-                                     (when (ps:@ cover hidden)
-                                       (setf (ps:@ cover hidden) ps:false)
-                                       (setf last-key ""))
-                                     (draw enter-t ps:false))
-                                   (let ((exit-dist (* height (ps:@ settings exit))))
-                                     (if (> next-top exit-dist)
-                                         (progn
-                                           (setf (ps:@ cover hidden) t)
-                                           (setf last-key ""))
-                                         (let ((exit-t (cover-exit-progress exit-dist next-top)))
-                                           (when (ps:@ cover hidden)
-                                             (setf (ps:@ cover hidden) ps:false)
-                                             (setf last-key ""))
-                                           (draw exit-t t)))))))))))))
+                             (ps:chain root class-list (add "about-ready"))
+                             (let* ((next (ps:chain document (get-element-by-id "media")))
+                                    (next-top (if next
+                                                  (ps:@ (ps:chain next (get-bounding-client-rect)) top)
+                                                  (ps:getprop |Number| "POSITIVE_INFINITY"))))
+                               (cond
+                                 ((<= next-top 0.75)
+                                  (ps:chain root class-list
+                                            (remove "about-pinned" "about-revealed"))
+                                  (setf (ps:@ cover hidden) t)
+                                  (setf last-key ""))
+                                 ((> top pin)
+                                  (ps:chain root class-list
+                                            (remove "about-pinned" "about-revealed"))
+                                  (setf (ps:@ cover hidden) t)
+                                  (setf last-key ""))
+                                 (t
+                                  (ps:chain root class-list (remove "about-revealed"))
+                                  (ps:chain root class-list (add "about-pinned"))
+                                  (let ((enter-t (cover-enter-progress pin top)))
+                                    (if (< enter-t 1)
+                                        (progn
+                                          (when (ps:@ cover hidden)
+                                            (setf (ps:@ cover hidden) ps:false)
+                                            (setf last-key ""))
+                                          (draw enter-t ps:false))
+                                        (let ((exit-dist (* height (ps:@ settings exit))))
+                                          (if (> next-top exit-dist)
+                                              (progn
+                                                (setf (ps:@ cover hidden) t)
+                                                (setf last-key ""))
+                                              (let ((exit-t (cover-exit-progress exit-dist next-top)))
+                                                (when (ps:@ cover hidden)
+                                                  (setf (ps:@ cover hidden) ps:false)
+                                                  (setf last-key ""))
+                                                (draw exit-t t))))))))))))))))
                 (ps:chain window (add-event-listener "scroll" sync))
                 (ps:chain window (add-event-listener "resize" sync))
                 (if (= (ps:typeof (ps:@ query add-event-listener)) "function")

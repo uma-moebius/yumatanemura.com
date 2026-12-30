@@ -13,12 +13,27 @@
 
 html {
   scroll-behavior: smooth;
-  scrollbar-width: none;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(18, 18, 22, 0.35) transparent;
+  scrollbar-gutter: stable;
   background: #fff;
 }
 
 html::-webkit-scrollbar {
-  display: none;
+  width: 6px;
+  height: 6px;
+}
+
+html::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+html::-webkit-scrollbar-thumb {
+  background: rgba(18, 18, 22, 0.35);
+}
+
+html::-webkit-scrollbar-thumb:hover {
+  background: rgba(18, 18, 22, 0.55);
 }
 
 body {
@@ -28,8 +43,30 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
 .scene {
   height: 200vh;
+}
+
+html.scene-failed .scene {
+  height: 100dvh;
+}
+
+html.scene-failed #scene,
+html.scene-failed .drag-hint {
+  display: none;
 }
 
 canvas {
@@ -55,10 +92,12 @@ canvas.is-dragging {
   z-index: 2;
   transform: translateX(-50%);
   font-family: var(--sans);
-  font-size: 10px;
+  font-size: 12px;
   letter-spacing: 0.2em;
   text-transform: uppercase;
-  opacity: 0.45;
+  color: #fff;
+  mix-blend-mode: difference;
+  opacity: 0.65;
   pointer-events: none;
   user-select: none;
 }
@@ -71,15 +110,18 @@ canvas.is-dragging {
   position: fixed;
   inset: 0;
   z-index: 0;
-  display: grid;
-  place-items: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
   padding: var(--edge);
   background: #fff;
   color: var(--ink);
   text-align: center;
   font-family: var(--sans);
-  font-size: 11px;
-  line-height: 1.8;
+  font-size: 13px;
+  line-height: 1.9;
   letter-spacing: 0.08em;
 }
 
@@ -89,22 +131,26 @@ canvas.is-dragging {
 
 .scene-fallback p {
   margin: 0;
-  max-width: 32em;
+  max-width: 36em;
 }
 
 .scene-fallback p + p {
-  margin-top: 0.6em;
-  opacity: 0.6;
+  opacity: 0.7;
 }
 
 .label,
 .link {
   font-family: var(--sans);
-  font-size: 10px;
+  font-size: 12px;
   text-transform: uppercase;
 }
 
 .link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  min-height: 24px;
   letter-spacing: 0.2em;
   color: inherit;
   text-decoration: none;
@@ -112,7 +158,7 @@ canvas.is-dragging {
 
 .label {
   letter-spacing: 0.24em;
-  opacity: 0.55;
+  opacity: 0.7;
 }
 
 .site-title {
@@ -120,8 +166,10 @@ canvas.is-dragging {
   top: max(12px, calc(var(--edge) * 0.5));
   left: 50%;
   z-index: 2;
+  margin: 0;
   transform: translateX(-50%);
   padding-left: 0.24em; /* Balance trailing letter-spacing so the text sits centered. */
+  font-weight: 400;
   white-space: nowrap;
   pointer-events: none;
   color: #fff;
@@ -130,18 +178,18 @@ canvas.is-dragging {
 }
 
 .link {
-  opacity: 0.4;
+  opacity: 0.65;
   transition: opacity 120ms linear;
 }
 
 .link:hover,
 .link:focus-visible {
-  opacity: 0.8;
+  opacity: 0.9;
 }
 
 .link:focus-visible {
-  outline: 1px solid currentColor;
-  outline-offset: 5px;
+  outline: 2px solid currentColor;
+  outline-offset: 4px;
 }
 
 .about-stage {
@@ -149,9 +197,14 @@ canvas.is-dragging {
   min-height: 100dvh;
 }
 
-html.about-ready .about-stage {
+html.about-layout .about-stage {
   margin-top: -40dvh;
   margin-bottom: -30dvh;
+}
+
+html.scene-failed .about-stage {
+  margin-top: 0;
+  margin-bottom: 0;
 }
 
 .media {
@@ -241,7 +294,7 @@ html.about-ready .about-stage {
   display: flex;
   flex-direction: column;
   gap: clamp(32px, 4vw, 48px);
-  width: min(1020px, calc(100vw - 24px));
+  width: min(1020px, 100%);
 }
 
 .media__group {
@@ -312,11 +365,11 @@ html.about-ready .about-stage {
   }
 }
 
-html.about-ready:not(.about-pinned):not(.about-revealed) .about {
+html.about-layout:not(.about-pinned):not(.about-revealed) .about {
   visibility: hidden;
 }
 
-html.about-ready:not(.about-pinned):not(.about-revealed) .about-stage {
+html.about-layout:not(.about-pinned):not(.about-revealed) .about-stage {
   pointer-events: none;
 }
 
@@ -370,7 +423,7 @@ html.about-ready:not(.about-pinned):not(.about-revealed) .about-stage {
 
 .about__name {
   margin: 0;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 400;
   letter-spacing: 0.12em;
   opacity: 0.9;
@@ -386,10 +439,10 @@ html.about-ready:not(.about-pinned):not(.about-revealed) .about-stage {
 
 .about__links .link {
   font-family: inherit;
-  font-size: 10px;
+  font-size: 12px;
   letter-spacing: 0.05em;
   text-transform: none;
-  opacity: 0.6;
+  opacity: 0.7;
 }
 
 .about__links .link:hover,
@@ -503,11 +556,11 @@ footer {
   margin: 0;
   padding: 0 var(--edge);
   background: #fff;
-  font-size: 10px;
+  font-size: 12px;
   line-height: 1.6;
   letter-spacing: 0.08em;
   text-align: center;
-  opacity: 0.6;
+  opacity: 0.7;
 }
 
 .footer__repo {
@@ -516,19 +569,19 @@ footer {
   margin: 0;
   padding: 0 var(--edge) var(--edge);
   background: #fff;
-  font-size: 10px;
+  font-size: 12px;
   line-height: 1.6;
   letter-spacing: 0.08em;
   text-align: center;
 }
 
 .footer__repo .link {
-  display: inline-block;
+  display: inline-flex;
   padding-left: 0.08em; /* Balance trailing letter-spacing so the link sits centered. */
   font-family: inherit;
   letter-spacing: 0.08em;
   text-transform: none;
-  opacity: 0.6;
+  opacity: 0.7;
   transition: opacity 120ms linear;
 }
 
@@ -546,21 +599,30 @@ footer {
   min-height: 100dvh;
   padding: var(--edge);
   font-family: ui-monospace, "SF Mono", Menlo, Monaco, Consolas, "Liberation Mono", monospace;
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.8;
   letter-spacing: 0.08em;
   text-align: center;
 }
 
-.not-found p {
+.not-found__title {
   margin: 0;
+  font-size: inherit;
+  font-weight: 400;
+  line-height: inherit;
+  letter-spacing: inherit;
 }
 
 .not-found .link {
   font-family: inherit;
   letter-spacing: 0.08em;
   text-transform: none;
-  opacity: 0.6;
+  opacity: 0.7;
+}
+
+.not-found .link:hover,
+.not-found .link:focus-visible {
+  opacity: 0.9;
 }
 
 @media (max-width: 760px) {

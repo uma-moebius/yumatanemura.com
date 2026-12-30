@@ -312,7 +312,8 @@ function targetAreaFor(settings, item, width) {
   const steps = Math.max(1, resolution - 1);
   const bucket = ((wallIdHash(item.id || "") % resolution) + resolution) % resolution;
   const base = low + (high - low) * (bucket / steps);
-  const scale = width / settings.refWidth;
+  const rawScale = width / settings.refWidth;
+  const scale = Math.min(rawScale, settings.maxScale || rawScale);
   return base * scale * scale;
 }
 
@@ -321,7 +322,9 @@ function expectedSize(settings, item, width) {
   const area = targetAreaFor(settings, item, width);
   const w = Math.sqrt(area * aspect);
   const h = Math.sqrt(area / aspect);
-  const cap = settings.heightCap * (width / settings.refWidth);
+  const rawScale = width / settings.refWidth;
+  const scale = Math.min(rawScale, settings.maxScale || rawScale);
+  const cap = settings.heightCap * scale;
   const fit = Math.min(1, width / w, cap / h);
   return {
     w: w * fit,
@@ -775,6 +778,28 @@ check(
     scaledMobilePlacement,
     desktopScaledTallXl,
     mobileScaledTallXl,
+  },
+);
+
+const cappedMobileA = wallLayoutMode(groups.a, 736, "mobile");
+const cappedMobileB = wallLayoutMode(groups.b, 736, "mobile");
+validate("mobile 736 capped group a", cappedMobileA, 736, 9, groups.a);
+validate("mobile 736 capped group b", cappedMobileB, 736, 9, groups.b);
+const breakpointDesktopA = wallLayoutMode(groups.a, 737, "desktop");
+const breakpointDesktopB = wallLayoutMode(groups.b, 737, "desktop");
+const cappedMobileTotal = cappedMobileA.height + cappedMobileB.height + 28;
+const breakpointDesktopTotal =
+  breakpointDesktopA.height + breakpointDesktopB.height + 32;
+check(
+  "mobile max-scale cap keeps wall height continuous across the 760px breakpoint",
+  mobile.maxScale === 1.2 &&
+    cappedMobileTotal < 1650 &&
+    breakpointDesktopTotal < 1650 &&
+    Math.abs(cappedMobileTotal - breakpointDesktopTotal) <= 120,
+  {
+    maxScale: mobile.maxScale,
+    cappedMobileTotal,
+    breakpointDesktopTotal,
   },
 );
 

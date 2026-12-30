@@ -2,6 +2,7 @@
   (if (string= mode "mobile")
       (ps:create gap 9
                  ref-width 366
+                 max-scale 1.2
                  height-cap 553.5
                  auto-aspect 0.92
                  auto-cycle 4
@@ -79,7 +80,9 @@
 
 (defun wall-item-size (item width settings)
   (let* ((aspect (wall-aspect item))
-         (scale (/ width (ps:@ settings ref-width)))
+         (raw-scale (/ width (ps:@ settings ref-width)))
+         (scale (min raw-scale
+                     (or (ps:@ settings max-scale) raw-scale)))
          (area (* (wall-target-area item aspect settings) scale scale))
          (w (sqrt (* area aspect)))
          (h (sqrt (/ area aspect)))
@@ -213,37 +216,41 @@
                        (wall-group-order sizes groups items ps:false)
                        (wall-group-order sizes groups items t)))))
 
-(defun wall-rect-contains (inner outer)
-  (and (>= (ps:@ inner x) (- (ps:@ outer x) 1e-6))
-       (>= (ps:@ inner y) (- (ps:@ outer y) 1e-6))
-       (<= (+ (ps:@ inner x) (ps:@ inner w))
-           (+ (ps:@ outer x) (ps:@ outer w) 1e-6))
-       (<= (+ (ps:@ inner y) (ps:@ inner h))
-           (+ (ps:@ outer y) (ps:@ outer h) 1e-6))))
-
-(defun wall-rect-same (a b)
-  (and (<= (abs (- (ps:@ a x) (ps:@ b x))) 1e-6)
-       (<= (abs (- (ps:@ a y) (ps:@ b y))) 1e-6)
-       (<= (abs (- (ps:@ a w) (ps:@ b w))) 1e-6)
-       (<= (abs (- (ps:@ a h) (ps:@ b h))) 1e-6)))
-
 (defun wall-prune-rects (rects)
-  (let ((kept (array)))
-    (dotimes (i (ps:@ rects length))
-      (let ((r (aref rects i))
-            (drop ps:false))
-        (when (or (<= (ps:@ r w) 1e-6) (<= (ps:@ r h) 1e-6))
-          (setf drop t))
+  ;; Inline per-pair checks; calls here dominate layout time.
+  (let ((kept (array))
+        (count (ps:@ rects length)))
+    (dotimes (i count)
+      (let* ((r (aref rects i))
+             (rx (ps:@ r x))
+             (ry (ps:@ r y))
+             (rw (ps:@ r w))
+             (rh (ps:@ r h))
+             (rx2 (+ rx rw))
+             (ry2 (+ ry rh))
+             (drop (or (<= rw 1e-6) (<= rh 1e-6))))
         (unless drop
-          (dotimes (j (ps:@ rects length))
-            (unless drop
-              (when (/= i j)
-                (let ((o (aref rects j)))
-                  (when (wall-rect-contains r o)
-                    (if (wall-rect-same r o)
-                        (when (< j i)
-                          (setf drop t))
-                        (setf drop t))))))))
+          (let ((j 0))
+            (loop while (and (< j count) (not drop))
+                  do (progn
+                       (when (/= i j)
+                         (let* ((o (aref rects j))
+                                (ox (ps:@ o x))
+                                (oy (ps:@ o y))
+                                (ow (ps:@ o w))
+                                (oh (ps:@ o h)))
+                           (when (and (>= rx (- ox 1e-6))
+                                      (>= ry (- oy 1e-6))
+                                      (<= rx2 (+ ox ow 1e-6))
+                                      (<= ry2 (+ oy oh 1e-6)))
+                             (if (and (<= (abs (- rx ox)) 1e-6)
+                                      (<= (abs (- ry oy)) 1e-6)
+                                      (<= (abs (- rw ow)) 1e-6)
+                                      (<= (abs (- rh oh)) 1e-6))
+                                 (when (< j i)
+                                   (setf drop t))
+                                 (setf drop t)))))
+                       (incf j)))))
         (unless drop
           (ps:chain kept (push r)))))
     (ps:chain kept
@@ -308,9 +315,11 @@
         (dotimes (i (ps:@ placed length))
           (let ((p (aref placed i)))
             (when (>= (ps:chain (ps:@ p keys) (index-of key)) 0)
-              (let ((d (wall-rect-edge-distance
-                        cx cy fw fh
-                        (ps:@ p x) (ps:@ p y) (ps:@ p w) (ps:@ p h))))
+              (let* ((px (ps:@ p x))
+                     (py (ps:@ p y))
+                     (dx (max 0 (- px (+ cx fw)) (- cx (+ px (ps:@ p w)))))
+                     (dy (max 0 (- py (+ cy fh)) (- cy (+ py (ps:@ p h)))))
+                     (d (sqrt (+ (* dx dx) (* dy dy)))))
                 (when (or (< nearest 0) (< d nearest))
                   (setf nearest d))))))
         (when (>= nearest 0)

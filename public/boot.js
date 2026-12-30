@@ -240,6 +240,7 @@ function helloMask(settings, progress, reverse, rect, viewportWidth, viewportHei
 function wallModeSettings(mode) {
     return mode === 'mobile' ? { gap : 9,
                             refWidth : 366,
+                            maxScale : 1.2,
                             heightCap : 553.5,
                             autoAspect : 0.92,
                             autoCycle : 4,
@@ -333,7 +334,8 @@ function wallTargetArea(item, aspect, settings) {
 };
 function wallItemSize(item, width, settings) {
     var aspect = wallAspect(item);
-    var scale = width / settings.refWidth;
+    var rawScale = width / settings.refWidth;
+    var scale = Math.min(rawScale, settings.maxScale || rawScale);
     var area = wallTargetArea(item, aspect, settings) * scale * scale;
     var w = Math.sqrt(area * aspect);
     var h = Math.sqrt(area / aspect);
@@ -474,37 +476,38 @@ function wallCandidateOrders(items, width, settings) {
              orders : [wallBasicOrder(sizes, count, 0), wallBasicOrder(sizes, count, 1), wallBasicOrder(sizes, count, 2), wallGroupOrder(sizes, groups, items, false), wallGroupOrder(sizes, groups, items, true)]
            };
 };
-function wallRectContains(inner, outer) {
-    return inner.x >= outer.x - 0.000001 && inner.y >= outer.y - 0.000001 && inner.x + inner.w <= outer.x + outer.w + 0.000001 && inner.y + inner.h <= outer.y + outer.h + 0.000001;
-};
-function wallRectSame(a, b) {
-    __PS_MV_REG = [];
-    return Math.abs(a.x - b.x) <= 0.000001 && Math.abs(a.y - b.y) <= 0.000001 && Math.abs(a.w - b.w) <= 0.000001 && Math.abs(a.h - b.h) <= 0.000001;
-};
 function wallPruneRects(rects) {
     var kept = [];
-    for (var i = 0; i < rects.length; i += 1) {
+    var count = rects.length;
+    for (var i = 0; i < count; i += 1) {
         var r = rects[i];
-        var drop = false;
-        if (r.w <= 0.000001 || r.h <= 0.000001) {
-            drop = true;
-        };
+        var rx = r.x;
+        var ry = r.y;
+        var rw = r.w;
+        var rh = r.h;
+        var rx2 = rx + rw;
+        var ry2 = ry + rh;
+        var drop = rw <= 0.000001 || rh <= 0.000001;
         if (!drop) {
-            for (var j = 0; j < rects.length; j += 1) {
-                if (!drop) {
-                    if (i !== j) {
-                        var o = rects[j];
-                        if (wallRectContains(r, o)) {
-                            if (wallRectSame(r, o)) {
-                                if (j < i) {
-                                    drop = true;
-                                };
-                            } else {
+            var j = 0;
+            while (j < count && !drop) {
+                if (i !== j) {
+                    var o = rects[j];
+                    var ox = o.x;
+                    var oy = o.y;
+                    var ow = o.w;
+                    var oh = o.h;
+                    if (rx >= ox - 0.000001 && ry >= oy - 0.000001 && rx2 <= ox + ow + 0.000001 && ry2 <= oy + oh + 0.000001) {
+                        if (Math.abs(rx - ox) <= 0.000001 && Math.abs(ry - oy) <= 0.000001 && Math.abs(rw - ow) <= 0.000001 && Math.abs(rh - oh) <= 0.000001) {
+                            if (j < i) {
                                 drop = true;
                             };
+                        } else {
+                            drop = true;
                         };
                     };
                 };
+                ++j;
             };
         };
         if (!drop) {
@@ -588,7 +591,11 @@ function wallAffinityExcess(placed, keys, cx, cy, fw, fh, gap) {
         for (var i = 0; i < placed.length; i += 1) {
             var p = placed[i];
             if (p.keys.indexOf(key) >= 0) {
-                var d = wallRectEdgeDistance(cx, cy, fw, fh, p.x, p.y, p.w, p.h);
+                var px = p.x;
+                var py = p.y;
+                var dx = Math.max(0, px - (cx + fw), cx - (px + p.w));
+                var dy = Math.max(0, py - (cy + fh), cy - (py + p.h));
+                var d = Math.sqrt(dx * dx + dy * dy);
                 if (nearest < 0 || d < nearest) {
                     nearest = d;
                 };
@@ -1029,10 +1036,15 @@ function setupAboutCover() {
                         };
                     };
                 };
-                var deactivate = function () {
+                var hideAbout = function () {
                     root.classList.remove('about-ready', 'about-pinned', 'about-revealed');
                     cover.hidden = true;
                     return lastKey = '';
+                };
+                var deactivate = function () {
+                    root.classList.remove('about-layout');
+                    __PS_MV_REG = [];
+                    return hideAbout();
                 };
                 var sync = function () {
                     if (query.matches) {
@@ -1041,52 +1053,58 @@ function setupAboutCover() {
                     } else if (failed) {
                         __PS_MV_REG = [];
                         return deactivate();
-                    } else if (!init()) {
-                        __PS_MV_REG = [];
-                        return deactivate();
                     } else {
-                        root.classList.add('about-ready');
+                        root.classList.add('about-layout');
                         var rect = stage.getBoundingClientRect();
                         var height = window.innerHeight || 1;
                         var pin20 = height * settings.pin;
                         var top21 = rect.top;
-                        var next = document.getElementById('media');
-                        var nextTop = next ? next.getBoundingClientRect().top : Number['POSITIVE_INFINITY'];
-                        if (nextTop <= 0.75) {
-                            root.classList.remove('about-pinned', 'about-revealed');
-                            cover.hidden = true;
+                        if (top21 > height * 1.25) {
                             __PS_MV_REG = [];
-                            return lastKey = '';
-                        } else if (top21 > pin20) {
-                            root.classList.remove('about-pinned', 'about-revealed');
-                            cover.hidden = true;
+                            return hideAbout();
+                        } else if (!init()) {
                             __PS_MV_REG = [];
-                            return lastKey = '';
+                            return deactivate();
                         } else {
-                            root.classList.remove('about-revealed');
-                            root.classList.add('about-pinned');
-                            var enterT = coverEnterProgress(pin20, top21);
-                            if (enterT < 1) {
-                                if (cover.hidden) {
-                                    cover.hidden = false;
-                                    lastKey = '';
-                                };
+                            root.classList.add('about-ready');
+                            var next = document.getElementById('media');
+                            var nextTop = next ? next.getBoundingClientRect().top : Number['POSITIVE_INFINITY'];
+                            if (nextTop <= 0.75) {
+                                root.classList.remove('about-pinned', 'about-revealed');
+                                cover.hidden = true;
                                 __PS_MV_REG = [];
-                                return draw(enterT, false);
+                                return lastKey = '';
+                            } else if (top21 > pin20) {
+                                root.classList.remove('about-pinned', 'about-revealed');
+                                cover.hidden = true;
+                                __PS_MV_REG = [];
+                                return lastKey = '';
                             } else {
-                                var exitDist = height * settings.exit;
-                                if (nextTop > exitDist) {
-                                    cover.hidden = true;
-                                    __PS_MV_REG = [];
-                                    return lastKey = '';
-                                } else {
-                                    var exitT = coverExitProgress(exitDist, nextTop);
+                                root.classList.remove('about-revealed');
+                                root.classList.add('about-pinned');
+                                var enterT = coverEnterProgress(pin20, top21);
+                                if (enterT < 1) {
                                     if (cover.hidden) {
                                         cover.hidden = false;
                                         lastKey = '';
                                     };
                                     __PS_MV_REG = [];
-                                    return draw(exitT, true);
+                                    return draw(enterT, false);
+                                } else {
+                                    var exitDist = height * settings.exit;
+                                    if (nextTop > exitDist) {
+                                        cover.hidden = true;
+                                        __PS_MV_REG = [];
+                                        return lastKey = '';
+                                    } else {
+                                        var exitT = coverExitProgress(exitDist, nextTop);
+                                        if (cover.hidden) {
+                                            cover.hidden = false;
+                                            lastKey = '';
+                                        };
+                                        __PS_MV_REG = [];
+                                        return draw(exitT, true);
+                                    };
                                 };
                             };
                         };
@@ -1268,8 +1286,7 @@ function watchWallPiece(piece, onLoad) {
 function wallPx(value) {
     return value + 'px';
 };
-function applyWallGroup(group, width, mode) {
-    var result = wallLayoutMode(group.pieces, width, mode);
+function applyWallResult(group, result) {
     var placements26 = result.placements;
     var element27 = group.element;
     var pieces28 = group.pieces;
@@ -1282,6 +1299,19 @@ function applyWallGroup(group, width, mode) {
         piece.element.style.width = wallPx(placement.w);
     };
 };
+function wallCachedResult(group, key, width, mode, cacheLimit) {
+    var cache29 = group.cache;
+    var result = cache29.get(key);
+    if (!result) {
+        result = wallLayoutMode(group.pieces, width, mode);
+        if (cache29.size >= cacheLimit) {
+            cache29.clear();
+        };
+        cache29.set(key, result);
+    };
+    __PS_MV_REG = [];
+    return result;
+};
 function setupWallLayout() {
     if (typeof window !== 'undefined' && typeof document !== 'undefined' && typeof window.matchMedia === 'function' && typeof window.addEventListener === 'function' && typeof document.querySelector === 'function' && typeof document.querySelectorAll === 'function') {
         var wall = document.querySelector('.media__wall');
@@ -1292,6 +1322,8 @@ function setupWallLayout() {
                 var groups = [];
                 var revision = 0;
                 var lastKey = '';
+                var pending = false;
+                var cacheLimit = 32;
                 for (var i = 0; i < groupNodes.length; i += 1) {
                     var element = groupNodes[i];
                     var pieceNodes = groupNodes[i].querySelectorAll('.media__piece');
@@ -1300,10 +1332,18 @@ function setupWallLayout() {
                         pieces.push(wallPieceRecord(pieceNodes[j]));
                     };
                     if (pieces.length > 0) {
-                        groups.push({ element : element, pieces : pieces });
+                        groups.push({ element : element,
+                                      pieces : pieces,
+                                      cache : new Map()
+                                    });
                     };
                 };
                 if (groups.length > 0) {
+                    var clearCache = function () {
+                        for (var i = 0; i < groups.length; i += 1) {
+                            groups[i].cache.clear();
+                        };
+                    };
                     var sync = function () {
                         var width = Math.max(0, wall.clientWidth);
                         var mode = query.matches ? 'mobile' : 'desktop';
@@ -1311,27 +1351,40 @@ function setupWallLayout() {
                         if (width > 0 && key !== lastKey) {
                             lastKey = key;
                             for (var i = 0; i < groups.length; i += 1) {
-                                applyWallGroup(groups[i], width, mode);
+                                var group = groups[i];
+                                applyWallResult(group, wallCachedResult(group, key, width, mode, cacheLimit));
                             };
                             __PS_MV_REG = [];
                             return wall.classList.add('media__wall--packed');
                         };
                     };
-                    window.addEventListener('resize', sync);
+                    var flush = function () {
+                        pending = false;
+                        __PS_MV_REG = [];
+                        return sync();
+                    };
+                    var schedule = function () {
+                        if (!pending) {
+                            pending = true;
+                            return typeof window.requestAnimationFrame === 'function' ? window.requestAnimationFrame(flush) : window.setTimeout(flush, 16);
+                        };
+                    };
+                    window.addEventListener('resize', schedule);
                     if (typeof query.addEventListener === 'function') {
-                        query.addEventListener('change', sync);
+                        query.addEventListener('change', schedule);
                     } else {
                         if (typeof query.addListener === 'function') {
-                            query.addListener(sync);
+                            query.addListener(schedule);
                         };
                     };
                     for (var g = 0; g < groups.length; g += 1) {
-                        var pieces29 = groups[g].pieces;
-                        for (var i = 0; i < pieces29.length; i += 1) {
-                            watchWallPiece(pieces29[i], function () {
+                        var pieces30 = groups[g].pieces;
+                        for (var i = 0; i < pieces30.length; i += 1) {
+                            watchWallPiece(pieces30[i], function () {
                                 ++revision;
+                                clearCache();
                                 __PS_MV_REG = [];
-                                return sync();
+                                return schedule();
                             });
                         };
                     };
@@ -1375,8 +1428,8 @@ function setupHello() {
                     var height = window.innerHeight || 1;
                     var rect = line.getBoundingClientRect();
                     var result = helloMask(settings, progress, reverse, rect, width, height, window.devicePixelRatio);
-                    var count29 = result.count;
-                    if (count29 === 0) {
+                    var count30 = result.count;
+                    if (count30 === 0) {
                         clearMask();
                         __PS_MV_REG = [];
                         return 0;
@@ -1390,12 +1443,12 @@ function setupHello() {
                         line.style.maskSize = '100% 100%';
                         line.style.maskMode = 'alpha';
                         __PS_MV_REG = [];
-                        return count29;
+                        return count30;
                     };
                 };
                 var clearTimers = function () {
-                    for (var id = null, _js_idx30 = 0; _js_idx30 < timers.length; _js_idx30 += 1) {
-                        id = timers[_js_idx30];
+                    for (var id = null, _js_idx31 = 0; _js_idx31 < timers.length; _js_idx31 += 1) {
+                        id = timers[_js_idx31];
                         window.clearTimeout(id);
                     };
                     return timers = [];
@@ -1522,9 +1575,9 @@ function setupHello() {
                                         return clearMask();
                                     } else {
                                         hello.hidden = false;
-                                        var count31 = updateMask(wipeT, false);
+                                        var count32 = updateMask(wipeT, false);
                                         __PS_MV_REG = [];
-                                        return count31 === 0 ? (hello.hidden = true) : null;
+                                        return count32 === 0 ? (hello.hidden = true) : null;
                                     };
                                 };
                             };

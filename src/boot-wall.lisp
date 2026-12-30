@@ -54,11 +54,10 @@
 (defun wall-px (value)
   (concatenate 'string value "px"))
 
-(defun apply-wall-group (group width mode)
-  (let* ((result (wall-layout-mode (ps:@ group pieces) width mode))
-         (placements (ps:@ result placements))
-         (element (ps:@ group element))
-         (pieces (ps:@ group pieces)))
+(defun apply-wall-result (group result)
+  (let ((placements (ps:@ result placements))
+        (element (ps:@ group element))
+        (pieces (ps:@ group pieces)))
     (setf (ps:@ element style height) (wall-px (ps:@ result height)))
     (dotimes (i (ps:@ placements length))
       (let ((placement (aref placements i))
@@ -66,6 +65,17 @@
         (setf (ps:@ piece element style left) (wall-px (ps:@ placement x)))
         (setf (ps:@ piece element style top) (wall-px (ps:@ placement y)))
         (setf (ps:@ piece element style width) (wall-px (ps:@ placement w)))))))
+
+(defun wall-cached-result (group key width mode cache-limit)
+  (let* ((cache (ps:@ group cache))
+         (result (ps:chain cache (get key))))
+    (unless result
+      (setf result (wall-layout-mode (ps:@ group pieces) width mode))
+      ;; Resize sweeps can visit many widths; keep only recent entries.
+      (when (>= (ps:@ cache size) cache-limit)
+        (ps:chain cache (clear)))
+      (ps:chain cache (set key result)))
+    result))
 
 (defun setup-wall-layout ()
   (when (and (not (= (ps:typeof window) "undefined"))
@@ -81,7 +91,9 @@
           (when (and query (= (ps:typeof (ps:@ query matches)) "boolean"))
             (let ((groups (array))
                   (revision 0)
-                  (last-key ""))
+                  (last-key "")
+                  (pending ps:false)
+                  (cache-limit 32))
               (dotimes (i (ps:@ group-nodes length))
                 (let ((element (aref group-nodes i))
                       (piece-nodes (ps:chain (aref group-nodes i)
@@ -91,25 +103,44 @@
                     (ps:chain pieces
                               (push (wall-piece-record (aref piece-nodes j)))))
                   (when (> (ps:@ pieces length) 0)
-                    (ps:chain groups (push (ps:create element element
-                                                      pieces pieces))))))
+                    (ps:chain groups
+                              (push (ps:create element element
+                                               pieces pieces
+                                               cache (ps:new (|Map|))))))))
               (when (> (ps:@ groups length) 0)
                 (labels
-                    ((sync ()
+                    ((clear-cache ()
+                       (dotimes (i (ps:@ groups length))
+                         (ps:chain (ps:@ (aref groups i) cache) (clear))))
+                     (sync ()
                        (let* ((width (max 0 (ps:@ wall client-width)))
                               (mode (if (ps:@ query matches) "mobile" "desktop"))
                               (key (concatenate 'string mode ":" width ":" revision)))
                          (when (and (> width 0) (/= key last-key))
                            (setf last-key key)
                            (dotimes (i (ps:@ groups length))
-                             (apply-wall-group (aref groups i) width mode))
+                             (let ((group (aref groups i)))
+                               (apply-wall-result
+                                group
+                                (wall-cached-result
+                                 group key width mode cache-limit))))
                            (ps:chain (ps:@ wall class-list)
-                                     (add "media__wall--packed"))))))
-                  (ps:chain window (add-event-listener "resize" sync))
+                                     (add "media__wall--packed")))))
+                     (flush ()
+                       (setf pending ps:false)
+                       (sync))
+                     (schedule ()
+                       (unless pending
+                         (setf pending t)
+                         (if (= (ps:typeof (ps:@ window request-animation-frame))
+                                "function")
+                             (ps:chain window (request-animation-frame flush))
+                             (ps:chain window (set-timeout flush 16))))))
+                  (ps:chain window (add-event-listener "resize" schedule))
                   (if (= (ps:typeof (ps:@ query add-event-listener)) "function")
-                      (ps:chain query (add-event-listener "change" sync))
+                      (ps:chain query (add-event-listener "change" schedule))
                       (when (= (ps:typeof (ps:@ query add-listener)) "function")
-                        (ps:chain query (add-listener sync))))
+                        (ps:chain query (add-listener schedule))))
                   (dotimes (g (ps:@ groups length))
                     (let ((pieces (ps:@ (aref groups g) pieces)))
                       (dotimes (i (ps:@ pieces length))
@@ -117,7 +148,8 @@
                          (aref pieces i)
                          (lambda ()
                            (incf revision)
-                           (sync))))))
+                           (clear-cache)
+                           (schedule))))))
                   (sync))))))))))
 
 (setup-wall-layout)

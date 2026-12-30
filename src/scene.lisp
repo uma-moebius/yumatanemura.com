@@ -220,10 +220,7 @@
 
 (defun scene-description (seconds progress width height world &optional drag)
   (let* ((scene (ps:@ world scene))
-         (onset-scale (cell-onset-scale (ps:@ world cells)
-                                        (ps:@ scene divisions)
-                                        (ps:@ scene erosion)))
-         (parameters (scene-parameters progress scene onset-scale))
+         (parameters (scene-parameters progress scene (ps:@ world onset-scale)))
          (spread (ps:@ parameters spread))
          (aspect (/ width height))
          (base-distance (if (< aspect 1)

@@ -5,23 +5,26 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>種村優真</title>
 <link rel="stylesheet" href="/style.css">
+<noscript><link rel="stylesheet" href="/noscript.css"></noscript>
 </head>
 <body class="home">
 <canvas id="scene" aria-hidden="true"></canvas>
 <div class="hello" id="hello" aria-hidden="true" hidden>
   <p class="hello__line"><span class="hello__text" id="hello-text"></span><span class="hello__cursor" id="hello-cursor"></span></p>
 </div>
-<span class="drag-hint" id="drag-hint" hidden aria-hidden="true">Drag to rotate</span>
+<span class="drag-hint" id="drag-hint" hidden aria-hidden="true">Scroll.</span>
 <div class="scene-fallback" id="scene-fallback" role="status" hidden>
   <p>このシーンを表示できませんでした。<br>WebGL2 が有効か確認してください。</p>
   <p lang="en">This scene could not be displayed. Please check that WebGL2 is enabled.</p>
 </div>
 <header>
-  <span class="label site-title" lang="en">Yuma Tanemura</span>
+  <h1 class="label site-title" lang="en">Yuma Tanemura</h1>
 </header>
 <div class="scene" id="scene-spacer" aria-hidden="true"></div>
+<main>
 <div class="about-stage" id="about-stage">
-  <main id="about" class="about">
+  <section id="about" class="about" aria-labelledby="about-heading">
+    <h2 id="about-heading" class="visually-hidden" lang="en">About</h2>
     <canvas class="about-cover" id="about-cover" aria-hidden="true" hidden></canvas>
     <figure class="about__portrait">
       <img src="https://media.yumatanemura.com/portrait.webp" width="720" height="720" alt="種村優真" draggable="false">
@@ -32,18 +35,19 @@
         </div>
       </figcaption>
     </figure>
-  </main>
+  </section>
 </div>
-<section class="media" id="media" aria-label="Media">
+<section class="media" id="media" aria-labelledby="media-look">
   <header class="media__entry">
-    <h1 class="media__look" aria-label="Look.">
-      <span class="media__look-row"><span class="media__look-text" id="media-look-text">Look.</span><span class="media__look-cursor" id="media-look-cursor" aria-hidden="true"></span></span>
-    </h1>
+    <h2 class="media__look" id="media-look" lang="en">
+      <span class="visually-hidden">Look.</span>
+      <span class="media__look-row" aria-hidden="true"><span class="media__look-text" id="media-look-text">Look.</span><span class="media__look-cursor" id="media-look-cursor" aria-hidden="true"></span></span>
+    </h2>
   </header>
   <div class="media__pickup" aria-label="Pickup"></div>
   <div class="media__wall-wrap">
     <div class="media__wall">
-      <div class="media__group media__group--a" role="group" aria-label="Group A">
+      <div class="media__group media__group--a">
         <figure class="media__piece media__piece--a-20251125-01" data-affinity="a-202409-set"><img src="https://media.yumatanemura.com/a-20251125-01.webp" width="720" height="540" alt="" draggable="false" loading="lazy" decoding="async"></figure>
         <figure class="media__piece media__piece--a-20250915-01" data-affinity="a-202510-set"><img src="https://media.yumatanemura.com/a-20250915-01.webp" width="533" height="720" alt="" draggable="false" loading="lazy" decoding="async"></figure>
         <figure class="media__piece media__piece--a-20241002-01" data-affinity="a-202409-set a-202409-pair"><img src="https://media.yumatanemura.com/a-20241002-01.webp" width="509" height="720" alt="" draggable="false" loading="lazy" decoding="async"></figure>
@@ -64,7 +68,7 @@
         <figure class="media__piece media__piece--a-20260917-01" data-size="xs" data-affinity="a-202609-set"><img src="https://media.yumatanemura.com/a-20260917-01.webp" width="720" height="720" alt="" draggable="false" loading="lazy" decoding="async"></figure>
         <figure class="media__piece media__piece--a-20250412-01"><img src="https://media.yumatanemura.com/a-20250412-01.webp" width="720" height="509" alt="" draggable="false" loading="lazy" decoding="async"></figure>
       </div>
-      <div class="media__group media__group--b" role="group" aria-label="Group B">
+      <div class="media__group media__group--b">
         <figure class="media__piece media__piece--b-20250328-01" data-size="l" data-affinity="boss-sheets"><img src="https://media.yumatanemura.com/b-20250328-01.webp" width="720" height="509" alt="" draggable="false" loading="lazy" decoding="async"></figure>
         <figure class="media__piece media__piece--b-20250407-01" data-size="m" data-affinity="boss-sheets"><img src="https://media.yumatanemura.com/b-20250407-01.webp" width="720" height="509" alt="" draggable="false" loading="lazy" decoding="async"></figure>
         <figure class="media__piece media__piece--b-20250120-01" data-size="m" data-affinity="boss-sheets"><img src="https://media.yumatanemura.com/b-20250120-01.webp" width="720" height="509" alt="" draggable="false" loading="lazy" decoding="async"></figure>
@@ -86,6 +90,7 @@
     </div>
   </div>
 </section>
+</main>
 <footer>
   <p class="footer__copyright">© 2026 Yuma Tanemura</p>
   <p class="footer__repo"><a class="link" href="https://github.com/uma-moebius/yumatanemura.com">GitHub</a></p>

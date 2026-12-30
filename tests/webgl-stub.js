@@ -177,12 +177,19 @@ function createPage(gl, viewport) {
       return viewport.scrollHeight;
     },
   });
+  spacer.getBoundingClientRect = () => ({
+    top: 0,
+    left: 0,
+    width: viewport.width,
+    height: viewport.scrollHeight,
+  });
 
   let frames = 0;
   const errors = [];
   const windowListeners = {};
   let motionListenerCount = 0;
   const motionQueries = [];
+  const visibilityObservers = [];
 
   const windowObject = {
     scrollY: 0,
@@ -222,6 +229,23 @@ function createPage(gl, viewport) {
     },
   };
 
+  if (viewport.visibility) {
+    windowObject.IntersectionObserver = function (callback, options) {
+      this.callback = callback;
+      this.options = options;
+      this.targets = [];
+      this.connected = true;
+      visibilityObservers.push(this);
+    };
+    windowObject.IntersectionObserver.prototype.observe = function (target) {
+      this.targets.push(target);
+    };
+    windowObject.IntersectionObserver.prototype.disconnect = function () {
+      this.targets = [];
+      this.connected = false;
+    };
+  }
+
   Object.defineProperties(windowObject, {
     innerHeight: {
       get() {
@@ -255,7 +279,7 @@ function createPage(gl, viewport) {
       documentElement: { scrollHeight: viewport.scrollHeight },
     },
     window: windowObject,
-    performance: { now: () => 1000 },
+    performance: { now: () => 1000 + frames * 16 },
     requestAnimationFrame(callback) {
       if (frames >= viewport.frames) return 0;
       frames += 1;
@@ -276,6 +300,15 @@ function createPage(gl, viewport) {
     },
     counts,
     motionQueries,
+    visibilityObservers: () => visibilityObservers,
+    setSceneIntersecting(isIntersecting, ratio) {
+      const intersectionRatio =
+        ratio === undefined ? (isIntersecting ? 1 : 0) : ratio;
+      for (const observer of visibilityObservers) {
+        if (!observer.connected) continue;
+        observer.callback([{ isIntersecting, intersectionRatio }]);
+      }
+    },
     motionListenerCount: () => motionListenerCount,
     resize() {
       for (const listener of windowListeners.resize || []) listener({});

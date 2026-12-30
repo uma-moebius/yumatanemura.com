@@ -99,9 +99,13 @@ const scene = settings.scene;
 const post = settings.post;
 const divisions = scene.divisions;
 const cells = buildCells(divisions, scene.shatter);
-const world = { scene, cells };
-const rotation = (seconds) => autoRotation(seconds, scene.rotation);
 const erosion = scene.erosion;
+const world = {
+  scene,
+  cells,
+  onsetScale: cellOnsetScale(cells, divisions, erosion),
+};
+const rotation = (seconds) => autoRotation(seconds, scene.rotation);
 
 check("cells = divisions^3", cells.length === divisions ** 3);
 check("frost settings are removed", post.frost === undefined);

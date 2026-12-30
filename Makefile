@@ -18,6 +18,7 @@ test: build
 		node tests/hello.js && \
 		node tests/media-wheel.js && \
 		node tests/reduced-motion.js && \
+		node tests/offscreen.js && \
 		node tests/browser.js; \
 	else \
 		echo "node not found: JS and browser tests cannot run" >&2; \

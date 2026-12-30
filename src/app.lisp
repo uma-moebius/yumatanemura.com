@@ -40,10 +40,13 @@
       (ps:create read read measure measure))))
 
 (defun make-world (settings)
-  (let ((scene (ps:@ settings scene)))
+  (let* ((scene (ps:@ settings scene))
+         (cells (build-cells (ps:@ scene divisions) (ps:@ scene shatter))))
     (ps:create scene scene
                geometry (build-geometry)
-               cells (build-cells (ps:@ scene divisions) (ps:@ scene shatter)))))
+               cells cells
+               onset-scale (cell-onset-scale cells (ps:@ scene divisions)
+                                            (ps:@ scene erosion)))))
 
 (defun create-renderer (gl canvas world settings samples)
   (ps:create gl gl
@@ -134,9 +137,11 @@
                drag-last-time now
                animation nil
                resize-observer nil
+               visibility-observer nil
                motion-query motion-query
                reduced-motion reduced-motion
                drag-hint drag-hint
+               visible t
                running t)))
 
 (defun stop-loop (session)
@@ -306,14 +311,21 @@
                                    view-projection (ps:@ description view-projection)
                                    models (ps:@ description models))))))))
 
+(defun animate-p (session)
+  (and (ps:@ session running)
+       (ps:@ session visible)
+       (not (ps:@ session reduced-motion))))
+
 (defun show-static-frame (session)
   (when (and (ps:@ session running)
+             (ps:@ session visible)
              (ps:@ session reduced-motion))
     (stop-loop session)
     (let ((done nil))
       (labels ((frame ()
                  (setf (ps:@ session animation) nil)
                  (when (and (ps:@ session running)
+                            (ps:@ session visible)
                             (ps:@ session reduced-motion)
                             (ps:@ session renderer))
                    (render-static-frame session))
@@ -353,6 +365,7 @@
               (quaternion-slerp rotation target alpha)))))
 
 (defun start-loop (session)
+  (setf (ps:@ session last) (ps:chain performance (now)))
   (labels ((frame (now)
              (when (ps:@ session running)
                (setf (ps:@ session animation) nil)
@@ -393,7 +406,8 @@
                                             velocity (ps:@ session velocity)
                                             view-projection (ps:@ description view-projection)
                                             models (ps:@ description models)))))
-               (setf (ps:@ session animation) (request-animation-frame frame)))))
+               (when (animate-p session)
+                 (setf (ps:@ session animation) (request-animation-frame frame))))))
     (setf (ps:@ session animation) (request-animation-frame frame))))
 
 (defun measure-session (session)
@@ -406,6 +420,7 @@
       (resize-renderer (ps:@ session renderer)
                        (funcall (ps:@ size-source read))))
     (when (and (ps:@ session running)
+               (ps:@ session visible)
                (ps:@ session reduced-motion))
       (render-static-frame session))))
 
@@ -441,9 +456,57 @@
                          (stop-loop session)
                          (when (ps:@ session running)
                            (show-static-frame session)))
-                       (when (ps:@ session running)
+                       (when (and (ps:@ session running)
+                                  (ps:@ session visible))
                          (stop-loop session)
                          (start-loop session)))))))))
+
+(defun set-scene-visible (session visible)
+  (let ((next (if visible t ps:false)))
+    (unless (eq (ps:@ session visible) next)
+      (setf (ps:@ session visible) next)
+      (if next
+          (progn
+            (stop-coast session)
+            (when (ps:@ session running)
+              (setf (ps:@ session last) (ps:chain performance (now)))
+              (if (ps:@ session reduced-motion)
+                  (show-static-frame session)
+                  (start-loop session))))
+          (progn
+            (end-drag session)
+            (stop-coast session)
+            (stop-loop session))))))
+
+(defun watch-visibility (session)
+  (let ((observer-type (ps:getprop window "IntersectionObserver"))
+        (element (ps:@ (ps:@ session progress-source) element)))
+    (when (and observer-type element)
+      (let ((observer nil))
+        (labels ((observe ()
+                   (when observer
+                     (ps:chain observer (disconnect)))
+                   (let* ((rect (ps:chain element (get-bounding-client-rect)))
+                          (height (or (ps:@ window inner-height) 1))
+                          (ratio (/ height (max (ps:@ rect height) 1)))
+                          ;; Keep animating through the scroll range, then pause once it ends.
+                          (threshold (max 0 (min 0.999 (- ratio 0.001)))))
+                     (setf observer
+                           (ps:new (observer-type
+                                    (lambda (entries)
+                                      (let ((entry (aref entries
+                                                         (- (length entries) 1))))
+                                        (when entry
+                                          (set-scene-visible
+                                           session
+                                           (and (ps:@ entry is-intersecting)
+                                                (>= (ps:@ entry intersection-ratio)
+                                                    threshold))))))
+                                    (ps:create threshold threshold))))
+                     (setf (ps:@ session visibility-observer) observer)
+                     (ps:chain observer (observe element)))))
+          (observe)
+          (ps:chain window (add-event-listener "resize" observe)))))))
 
 (defun pause-session (session)
   (end-drag session)
@@ -458,31 +521,33 @@
                            (ps:@ session world) (ps:@ session settings)
                            (ps:@ session samples)))
     (stop-coast session)
-    (let ((now (ps:chain performance (now))))
-      (setf (ps:@ session last) now))
+    (setf (ps:@ session last) (ps:chain performance (now)))
     (setf (ps:@ session running) t)
-    (if (ps:@ session reduced-motion)
-        (show-static-frame session)
-        (start-loop session))))
+    (when (ps:@ session visible)
+      (if (ps:@ session reduced-motion)
+          (show-static-frame session)
+          (start-loop session)))))
 
 (defun show-fallback ()
-  (let ((fallback (ps:chain document (get-element-by-id "scene-fallback"))))
+  (let ((fallback (ps:chain document (get-element-by-id "scene-fallback")))
+        (root (ps:@ document document-element)))
     (when fallback
-      (setf (ps:@ fallback hidden) ps:false))))
+      (setf (ps:@ fallback hidden) ps:false))
+    (when (and root (ps:@ root class-list))
+      (ps:chain root class-list (add "scene-failed")))))
 
 (defun start (&key (canvas-id "scene")
                    (progress-element "scene-spacer")
                    (settings (make-settings))
                    (read-progress nil))
   (let* ((canvas (ps:chain document (get-element-by-id canvas-id)))
-         (attributes (ps:create alpha ps:false antialias t))
+         (attributes (ps:create alpha ps:false antialias ps:false))
          (gl (and canvas (ps:chain canvas (get-context "webgl2" attributes)))))
     (if (null gl)
         (progn
           (show-fallback)
           nil)
-        (let* ((samples (max 1 (min 4 (ps:chain gl (get-parameter
-                                                    (ps:getprop gl "MAX_SAMPLES"))))))
+        (let* ((samples 1)
                (size-source (make-canvas-size-reader canvas))
                (progress-source (if read-progress
                                     (ps:create read read-progress measure nil)
@@ -510,6 +575,7 @@
               (watch-motion session)
               (watch-drag session)
               (watch-drag-hint session)
+              (watch-visibility session)
               (if (ps:@ session reduced-motion)
                   (show-static-frame session)
                   (start-loop session))

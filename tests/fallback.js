@@ -5,6 +5,14 @@ const vm = require("vm");
 const calls = [];
 const fallback = { hidden: true };
 const body = { textContent: "original" };
+const rootClasses = new Set();
+const root = {
+  classList: {
+    add(name) {
+      rootClasses.add(name);
+    },
+  },
+};
 const canvas = {
   getContext(type, attributes) {
     calls.push({ type, attributes });
@@ -20,6 +28,7 @@ const context = {
       return id === "scene-fallback" ? fallback : canvas;
     },
     body,
+    documentElement: root,
   },
   window: {},
 };
@@ -49,6 +58,7 @@ check(
 );
 check("start returns null", session === null);
 check("the fallback is shown", fallback.hidden === false);
+check("the root is marked as scene-failed", rootClasses.has("scene-failed"));
 check("the page is not replaced", body.textContent === "original");
 
 if (failures > 0) {

@@ -86,13 +86,14 @@ const css = fs.readFileSync(path.join(__dirname, "..", "public", "style.css"), "
 check(
   "the drag hint starts hidden in markup",
   /id="drag-hint"[^>]*\bhidden\b/.test(html) &&
-    html.includes("Drag to rotate"),
+    html.includes('aria-hidden="true">Scroll.</span>'),
 );
 check(
   "the drag hint has quiet fixed styling",
   css.includes(".drag-hint") &&
     css.includes("pointer-events: none") &&
-    css.includes("opacity: 0.45"),
+    css.includes("mix-blend-mode: difference") &&
+    css.includes("opacity: 0.65"),
 );
 check("nothing reported an error", page.errors.length === 0);
 
