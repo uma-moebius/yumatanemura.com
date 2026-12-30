@@ -299,10 +299,12 @@ function attachDiagnostics(page) {
   });
   page.on("requestfailed", (request) => {
     const failure = request.failure();
+    const errorText =
+      failure && failure.errorText ? failure.errorText : "failed";
+    // Reload and navigation cancel in-flight lazy image loads with ERR_ABORTED.
+    if (errorText === "net::ERR_ABORTED") return;
     state.requestFailures.push(
-      `${request.method()} ${request.url()} :: ${
-        failure && failure.errorText ? failure.errorText : "failed"
-      }`,
+      `${request.method()} ${request.url()} :: ${errorText}`,
     );
   });
   page.on("response", (response) => {
